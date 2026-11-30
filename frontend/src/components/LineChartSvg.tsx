@@ -89,9 +89,9 @@ export const LineChartSvg: React.FC<LineChartSvgProps> = ({
               />
               <text
                 x={padL - 6}
-                y={y + 3.5}
+                y={y + 4}
                 textAnchor="end"
-                className="fill-slate-500 text-[10px] font-mono-num"
+                className="fill-slate-600 text-[11.5px] font-mono-num"
               >
                 {Math.abs(val) >= 1000 ? val.toExponential(1) : val.toFixed(2)}
               </text>
@@ -152,9 +152,9 @@ export const LineChartSvg: React.FC<LineChartSvgProps> = ({
             <text
               key={i}
               x={getX(i)}
-              y={padT + plotH + 14}
+              y={padT + plotH + 15}
               textAnchor="middle"
-              className="fill-slate-500 text-[10px] font-mono-num"
+              className="fill-slate-600 text-[11.5px] font-mono-num"
             >
               {lbl}
             </text>
@@ -166,7 +166,7 @@ export const LineChartSvg: React.FC<LineChartSvgProps> = ({
             x={padL + plotW / 2}
             y={height - 4}
             textAnchor="middle"
-            className="fill-slate-600 text-[10px] font-medium"
+            className="fill-slate-700 text-[11.5px] font-medium"
           >
             {xAxisTitle}
           </text>

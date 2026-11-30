@@ -169,10 +169,10 @@ export const BenchmarkTab: React.FC<BenchmarkTabProps> = ({
           <div className="flex items-center gap-2">
             <BarChart3 className="h-4 w-4 text-blue-700" />
             <div>
-              <h2 className="text-sm font-bold text-slate-900">
-                Kiểm định Chỉ số Đánh giá qua Quét số cụm k (Vendramin et al., 2010)
+              <h2 className="text-base font-bold text-slate-900">
+                Kiểm định Chỉ số Đánh giá qua Quét số cụm k
               </h2>
-              <p className="text-xs text-slate-500">
+              <p className="text-[13px] text-slate-600">
                 So sánh đường cong các chỉ số nội bộ (SSWC, PBM, VRC, -DBI) với chỉ số ngoại bộ
                 (ARI, Jaccard) và tính tương quan Pearson trên bộ{" "}
                 <strong>{dataset?.name ?? "—"}</strong>.
@@ -180,11 +180,11 @@ export const BenchmarkTab: React.FC<BenchmarkTabProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2 text-[13px]">
             <select
               value={kSweepAlg}
               onChange={(e) => setKSweepAlg(e.target.value)}
-              className="rounded border border-slate-300 px-2.5 py-1.5 text-xs bg-white"
+              className="rounded border border-slate-300 px-2.5 py-1.5 text-[13px] bg-white"
             >
               <option value="FCM">FCM</option>
               <option value="HCM">HCM</option>
@@ -199,7 +199,7 @@ export const BenchmarkTab: React.FC<BenchmarkTabProps> = ({
                 max={12}
                 value={kMin}
                 onChange={(e) => setKMin(Number(e.target.value))}
-                className="w-12 rounded border border-slate-300 px-1.5 py-1 font-mono-num"
+                className="w-14 rounded border border-slate-300 px-2 py-1 font-mono-num"
               />
             </label>
             <label className="flex items-center gap-1 text-slate-600">
@@ -210,14 +210,14 @@ export const BenchmarkTab: React.FC<BenchmarkTabProps> = ({
                 max={18}
                 value={kMax}
                 onChange={(e) => setKMax(Number(e.target.value))}
-                className="w-12 rounded border border-slate-300 px-1.5 py-1 font-mono-num"
+                className="w-14 rounded border border-slate-300 px-2 py-1 font-mono-num"
               />
             </label>
             <button
               type="button"
               onClick={handleKSweep}
               disabled={kLoading || !dataset}
-              className="rounded-md bg-blue-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-800 disabled:opacity-50"
+              className="rounded-md bg-blue-700 px-3.5 py-1.5 text-[13px] font-semibold text-white hover:bg-blue-800 disabled:opacity-50"
             >
               {kLoading ? "Đang quét..." : "Chạy quét k"}
             </button>
@@ -225,9 +225,8 @@ export const BenchmarkTab: React.FC<BenchmarkTabProps> = ({
         </div>
 
         {!kResult ? (
-          <div className="rounded-md border border-dashed border-slate-200 py-8 text-center text-xs text-slate-500">
-            Nhấn <strong>Chạy quét k</strong> để dựng biểu đồ biến thiên các chỉ số theo số cụm
-            (tương tự Hình 6 &amp; Hình 8 trong bài báo 2010).
+          <div className="rounded-md border border-dashed border-slate-200 py-8 text-center text-[13px] text-slate-500">
+            Nhấn <strong>Chạy quét k</strong> để dựng biểu đồ biến thiên các chỉ số theo số cụm k.
           </div>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -311,20 +310,19 @@ export const BenchmarkTab: React.FC<BenchmarkTabProps> = ({
 
             {/* Bảng tương quan Pearson với ARI / Jaccard */}
             <div className="rounded-md border border-slate-200 p-3">
-              <div className="text-xs font-semibold text-slate-800 mb-1">
+              <div className="text-[13px] font-semibold text-slate-800 mb-1">
                 Tương quan Pearson với Chỉ số Ngoại bộ
               </div>
-              <p className="text-[11px] text-slate-500 mb-2">
-                Theo Vendramin (2010): chỉ số nội bộ nào có tương quan gần +1 với ARI và Jaccard
-                thì phản ánh đúng chất lượng phân cụm nhất (DBI đã đảo dấu).
+              <p className="text-xs text-slate-500 mb-2">
+                Chỉ số nội bộ có tương quan càng gần +1 với ARI và Jaccard thì phản ánh càng sát chất lượng phân cụm (DBI đã đảo dấu).
               </p>
 
               {Object.keys(kResult.correlations).length === 0 ? (
-                <div className="text-xs text-slate-400 py-4 text-center">
+                <div className="text-[13px] text-slate-400 py-4 text-center">
                   Cần bộ dữ liệu có nhãn thật và ít nhất 3 giá trị k.
                 </div>
               ) : (
-                <table className="w-full text-xs">
+                <table className="w-full text-[13px]">
                   <thead className="border-b border-slate-200 text-slate-500">
                     <tr>
                       <th className="py-1.5 text-left">Chỉ số nội bộ</th>

@@ -267,8 +267,8 @@ export const ScatterCanvas: React.FC<ScatterCanvasProps> = ({
 
     // Nhãn trục số
     if (!compact) {
-      ctx.fillStyle = "#64748b";
-      ctx.font = '11px "JetBrains Mono", monospace';
+      ctx.fillStyle = "#475569";
+      ctx.font = '12.5px "JetBrains Mono", monospace';
       ctx.textAlign = "center";
       for (let i = 0; i <= ticks; i++) {
         const frac = i / ticks;
@@ -388,10 +388,10 @@ export const ScatterCanvas: React.FC<ScatterCanvasProps> = ({
 
       // Hiện chỉ số điểm (hữu ích cho bộ 20 điểm Yasunori!)
       if (showIndices && !compact && points2d.length <= 80) {
-        ctx.fillStyle = "#334155";
-        ctx.font = '10px "JetBrains Mono", monospace';
+        ctx.fillStyle = "#1e293b";
+        ctx.font = '600 12px "JetBrains Mono", monospace';
         ctx.textAlign = "left";
-        ctx.fillText(String(i + 1), sx + rad + 3, sy + 3);
+        ctx.fillText(String(i + 1), sx + rad + 4, sy + 4);
       }
     }
 
@@ -533,11 +533,15 @@ export const ScatterCanvas: React.FC<ScatterCanvasProps> = ({
       : "cursor-pointer";
 
   return (
-    <div ref={containerRef} className="relative w-full h-full select-none">
+    <div
+      ref={containerRef}
+      className="relative h-full w-full overflow-hidden select-none"
+      style={height ? { height } : undefined}
+    >
       <canvas
         ref={canvasRef}
         style={{ width: size.width, height: size.height }}
-        className={`block rounded-md ${cursorClass}`}
+        className={`block rounded-md ${height ? "" : "absolute inset-0"} ${cursorClass}`}
         onClick={handleClick}
         onMouseMove={handleMouseMove}
         onMouseLeave={() => setHoverInfo(null)}
@@ -545,10 +549,10 @@ export const ScatterCanvas: React.FC<ScatterCanvasProps> = ({
 
       {hoverInfo !== null && hoverPointDetails && (
         <div
-          className="pointer-events-none absolute z-20 rounded-md border border-slate-300 bg-white/95 px-2.5 py-1.5 text-xs shadow-md backdrop-blur-xs"
+          className="pointer-events-none absolute z-20 rounded-md border border-slate-300 bg-white/95 px-3 py-2 text-[13px] shadow-md backdrop-blur-xs"
           style={{
-            left: Math.min(size.width - 175, Math.max(8, hoverInfo.x + 12)),
-            top: Math.max(8, hoverInfo.y - 52),
+            left: Math.min(size.width - 195, Math.max(8, hoverInfo.x + 12)),
+            top: Math.max(8, hoverInfo.y - 58),
           }}
         >
           <div className="font-semibold text-slate-900">
@@ -557,11 +561,11 @@ export const ScatterCanvas: React.FC<ScatterCanvasProps> = ({
               ? ` · Nhãn: ${trueLabels[hoverInfo.index]}`
               : ""}
           </div>
-          <div className="font-mono-num text-[11px] text-slate-600">
+          <div className="font-mono-num text-xs text-slate-600">
             ({hoverPointDetails[0].toFixed(2)}, {hoverPointDetails[1].toFixed(2)})
           </div>
           {snapshot && snapshot.membership[hoverInfo.index] && (
-            <div className="font-mono-num text-[11px] text-blue-700 mt-0.5">
+            <div className="font-mono-num text-xs text-blue-700 mt-0.5">
               Cụm {snapshot.hard_labels[hoverInfo.index] + 1} (u max ={" "}
               {Math.max(...snapshot.membership[hoverInfo.index]).toFixed(3)})
             </div>
@@ -600,10 +604,10 @@ function drawCenterMarker(
   ctx.stroke();
 
   if (!compact) {
-    ctx.font = '600 11px "JetBrains Mono", monospace';
+    ctx.font = '700 13px "JetBrains Mono", monospace';
     ctx.textAlign = "left";
     ctx.fillStyle = "#0f172a";
-    ctx.fillText(label, cx + s + 4, cy + 4);
+    ctx.fillText(label, cx + s + 5, cy + 5);
   }
   ctx.restore();
 }
