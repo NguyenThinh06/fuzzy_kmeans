@@ -322,3 +322,94 @@ test("session file also restores an unapplied data edit", async ({ page }) => {
   await page.getByRole("button", { name: "Chỉnh sửa dữ liệu · Bản nháp", exact: true }).click();
   await expect(page.getByLabel("Dữ liệu điểm 1, cột 1", { exact: true })).toHaveValue("15.75");
 });
+
+test("imported CSV persists in the data selector and still simulates after reload", async ({ page }, testInfo) => {
+  await load(page, false);
+  await importData(page, "0,0\n1,1\n5,5\n6,6");
+  await page.getByRole("button", { name: "Sử dụng dữ liệu", exact: true }).click();
+  await expect(dataDialog(page)).toBeVisible();
+  await closeData(page);
+  const id = await page.getByLabel("Bộ dữ liệu", { exact: true }).inputValue();
+  expect(id.startsWith("local:")).toBe(true);
+  await expect(page.locator('optgroup[label="Dữ liệu đã nhập"] option')).toHaveText(["custom · 4 điểm"]);
+  await page.reload();
+  await expect(page.getByLabel("Số cụm (k)")).toHaveValue("3");
+  await expect(page.locator('optgroup[label="Dữ liệu đã nhập"] option')).toHaveCount(1);
+  await page.getByLabel("Bộ dữ liệu", { exact: true }).selectOption(id);
+  await page.getByLabel("Số cụm (k)").fill("2");
+  const result = await run(page);
+  expect(result.points_2d).toHaveLength(4);
+  await openData(page);
+  await expect(dataDialog(page)).toContainText("6");
+  await closeData(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const row = page.getByLabel("Bộ dữ liệu", { exact: true }).locator("..");
+  expect(await row.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.locator("aside section").first().screenshot({ path: testInfo.outputPath("saved-data-mobile.png") });
+});
+
+test("cancel deletion keeps imported data; confirmed deletion removes it across reload", async ({ page }) => {
+  await load(page, false);
+  await importData(page, "0,0\n1,1\n5,5\n6,6");
+  await page.getByRole("button", { name: "Sử dụng dữ liệu", exact: true }).click();
+  await expect(dataDialog(page)).toBeVisible();
+  await closeData(page);
+  const id = await page.getByLabel("Bộ dữ liệu", { exact: true }).inputValue();
+  await page.getByRole("button", { name: "Xóa bộ dữ liệu đã nhập", exact: true }).click();
+  await page.getByRole("button", { name: "Giữ dữ liệu", exact: true }).click();
+  await expect(page.getByLabel("Bộ dữ liệu", { exact: true })).toHaveValue(id);
+  await openMatrix(page);
+  await page.getByLabel("Điểm 1, cụm 1", { exact: true }).fill("0.6");
+  await page.getByRole("button", { name: "Áp dụng ma trận", exact: true }).click();
+  await closeMatrix(page);
+  await page.getByRole("button", { name: "Xóa bộ dữ liệu đã nhập", exact: true }).click();
+  await page.getByRole("button", { name: "Xóa dữ liệu", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Xóa dữ liệu đã nhập?", exact: true })).not.toBeVisible();
+  await expect(page.getByLabel("Bộ dữ liệu", { exact: true })).toHaveValue("iris");
+  await openMatrix(page);
+  await expect(page.getByText("0 ô ràng buộc đang áp dụng", { exact: true })).toBeVisible();
+  await closeMatrix(page);
+  await page.reload();
+  await expect(page.getByLabel("Số cụm (k)")).toHaveValue("3");
+  await expect(page.locator('optgroup[label="Dữ liệu đã nhập"]')).toHaveCount(0);
+});
+
+test("repeated filenames stay distinct and edits update the saved dataset", async ({ page }) => {
+  await load(page, false);
+  for (let i = 0; i < 2; i++) {
+    await importData(page, "0,0\n1,1\n5,5\n6,6");
+    await page.getByRole("button", { name: "Sử dụng dữ liệu", exact: true }).click();
+    await expect(dataDialog(page)).toBeVisible();
+    await closeData(page);
+  }
+  const options = page.locator('optgroup[label="Dữ liệu đã nhập"] option');
+  await expect(options).toHaveCount(2);
+  expect((await options.allTextContents()).sort()).toEqual(["custom (2) · 4 điểm", "custom · 4 điểm"]);
+  const id = await page.getByLabel("Bộ dữ liệu", { exact: true }).inputValue();
+  await openData(page);
+  await page.getByRole("button", { name: "Chỉnh sửa dữ liệu", exact: true }).click();
+  await page.getByLabel("Dữ liệu điểm 1, cột 1", { exact: true }).fill("12.5");
+  await page.getByRole("button", { name: "Áp dụng dữ liệu", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Tải dữ liệu CSV", exact: true })).toBeVisible();
+  await closeData(page);
+  await expect(page.getByLabel("Bộ dữ liệu", { exact: true })).toHaveValue(id);
+  await page.reload();
+  await expect(page.getByLabel("Số cụm (k)")).toHaveValue("3");
+  await page.getByLabel("Bộ dữ liệu", { exact: true }).selectOption(id);
+  await openData(page);
+  await expect(dataDialog(page)).toContainText("12.5");
+  await expect(page.locator('optgroup[label="Dữ liệu đã nhập"] option')).toHaveCount(2);
+});
+
+test("CSV remains usable with a clear notice when browser storage is unavailable", async ({ page }) => {
+  await page.addInitScript(() => { Object.defineProperty(window, "indexedDB", { value: undefined }); });
+  await load(page, false);
+  await importData(page, "0,0\n1,1\n5,5\n6,6");
+  await page.getByRole("button", { name: "Sử dụng dữ liệu", exact: true }).click();
+  await expect(dataDialog(page)).toBeVisible();
+  await closeData(page);
+  await expect(page.getByText("Đã nạp dữ liệu tạm thời nhưng chưa lưu được vào danh sách. Xuất CSV hoặc lưu phiên để giữ dữ liệu.", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Bộ dữ liệu", { exact: true })).toHaveValue("custom_upload");
+  const result = await run(page);
+  expect(result.points_2d).toHaveLength(4);
+});

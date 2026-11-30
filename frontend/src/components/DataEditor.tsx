@@ -8,7 +8,7 @@ interface Props {
   dataset: DatasetData;
   draft: DataDraft | null;
   onChange: (draft: DataDraft | null) => void;
-  onApply: (data: DatasetData, structureChanged: boolean) => void;
+  onApply: (data: DatasetData, structureChanged: boolean) => void | Promise<void>;
   page: number;
   onPageChange: (page: number) => void;
 }
@@ -59,7 +59,7 @@ export function DataEditor({ dataset, draft, onChange, onApply, page, onPageChan
         try {
           const data = await validateDataset({ points: value.points.map((r) => r.map(Number)), true_labels: value.labels, feature_names: value.featureNames, name: value.name });
           if (!mounted.current || latest.current !== value) return;
-          onApply(data, value.structureChanged);
+          await onApply(data, value.structureChanged);
         } catch (err) { setError((err as Error).message); }
         finally { setBusy(false); }
       }}>{busy ? "Đang kiểm tra…" : "Áp dụng dữ liệu"}</button>

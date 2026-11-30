@@ -80,7 +80,7 @@ export function parseCsvDataset(payload: CsvOptions): Promise<DatasetData> {
 
 function customDatasetBody(dataset: DatasetData | null) {
   if (!dataset) return undefined;
-  if (dataset.dataset_id !== "custom" && dataset.dataset_id !== "custom_upload") {
+  if (dataset.dataset_id !== "custom" && dataset.dataset_id !== "custom_upload" && !dataset.dataset_id.startsWith("local:")) {
     return undefined;
   }
   return {

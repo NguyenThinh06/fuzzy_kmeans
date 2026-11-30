@@ -33,6 +33,7 @@ import { WorkspaceDialog } from "./components/WorkspaceDialog";
 import { DataEditor } from "./components/DataEditor";
 import { downloadSession, parseSession, type DataDraft } from "./workspace";
 import { entriesToMatrix, matrixToEntries } from "./matrix";
+import { deleteSavedDataset, isSavedDataset, listSavedDatasets, readSavedDataset, saveDataset, type SavedDatasetSummary } from "./datasetLibrary";
 import {
   AlgorithmId,
   AlgorithmMeta,
@@ -61,6 +62,22 @@ export function App() {
   const [apiOk, setApiOk] = useState<boolean | null>(null);
   const [datasetsMeta, setDatasetsMeta] = useState<DatasetMeta[]>([]);
   const [algorithmsMeta, setAlgorithmsMeta] = useState<AlgorithmMeta[]>([]);
+  const [savedDatasets, setSavedDatasets] = useState<SavedDatasetSummary[]>([]);
+  const [libraryError, setLibraryError] = useState("");
+  const [libraryBusy, setLibraryBusy] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<SavedDatasetSummary | null>(null);
+
+  const refreshLibrary = useCallback(async () => {
+    try { setSavedDatasets(await listSavedDatasets()); setLibraryError(""); }
+    catch (error) { setLibraryError((error as Error).message); }
+  }, []);
+
+  useEffect(() => {
+    void refreshLibrary();
+    const refresh = () => { void refreshLibrary(); };
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
+  }, [refreshLibrary]);
 
   // Cấu hình dữ liệu & mô phỏng
   const [selectedDatasetId, setSelectedDatasetId] = useState("iris");
@@ -184,7 +201,7 @@ export function App() {
     setErrorMsg(null);
     setIsPlaying(false);
     try {
-      const ds = await fetchDataset(id, seed);
+      const ds = isSavedDataset(id) ? await readSavedDataset(id) : await fetchDataset(id, seed);
       if (version !== datasetLoadVersion.current) return;
       setDataset(ds);
       setSelectedDatasetId(id);
@@ -373,6 +390,35 @@ export function App() {
     } catch (error) { setErrorMsg((error as Error).message); }
   };
 
+  const importAndSaveDataset = async (loaded: DatasetData) => {
+    setLibraryBusy(true);
+    try {
+      const saved = await saveDataset(loaded);
+      await refreshLibrary();
+      applyImportedDataset(saved);
+      setNotice(`Đã lưu “${saved.name}” vào Dữ liệu đã nhập trên trình duyệt này. Bạn có thể chọn lại hoặc xóa trong danh sách dữ liệu.`);
+    } catch (error) {
+      applyImportedDataset(loaded);
+      setLibraryError((error as Error).message);
+      setNotice("Đã nạp dữ liệu tạm thời nhưng chưa lưu được vào danh sách. Xuất CSV hoặc lưu phiên để giữ dữ liệu.");
+    } finally { setLibraryBusy(false); }
+  };
+
+  const removeImportedDataset = async () => {
+    if (!deleteTarget) return;
+    setLibraryBusy(true);
+    try {
+      // Prepare the replacement before deleting the active data, so API failure cannot strand the UI.
+      const fallback = selectedDatasetId === deleteTarget.id ? await fetchDataset("iris", seed) : null;
+      await deleteSavedDataset(deleteTarget.id);
+      await refreshLibrary();
+      if (fallback) { applyImportedDataset(fallback); setDataOpen(false); }
+      setDeleteTarget(null);
+      setNotice(`Đã xóa “${deleteTarget.name}” khỏi dữ liệu đã nhập trên trình duyệt này.`);
+    } catch (error) { setLibraryError((error as Error).message); }
+    finally { setLibraryBusy(false); }
+  };
+
   const loadWorkspace = async (file: File) => {
     if (file.size > 20 * 1024 * 1024) { setErrorMsg("File phiên tối đa 20 MB."); return; }
     if ((matrixDirty || dataDraft) && !window.confirm("Mở phiên sẽ thay dữ liệu và các bản nháp đang có. Bạn muốn tiếp tục?")) return;
@@ -465,11 +511,13 @@ export function App() {
                 </h2>
               </div>
 
+              <div className="flex min-w-0 items-center gap-2">
               <select
                 aria-label="Bộ dữ liệu"
+                disabled={libraryBusy}
                 value={selectedDatasetId}
                 onChange={(e) => loadDatasetById(e.target.value)}
-                className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-[13px] font-medium text-slate-900"
+                className="min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-2.5 py-2 text-[13px] font-medium text-slate-900"
               >
                 {(selectedDatasetId === "custom" || selectedDatasetId === "custom_upload") && (
                   <option value={selectedDatasetId}>
@@ -485,7 +533,15 @@ export function App() {
                     ))}
                   </optgroup>
                 ))}
+                {!!savedDatasets.length && <optgroup label="Dữ liệu đã nhập">
+                  {savedDatasets.map((item) => <option key={item.id} value={item.id}>{item.name} · {item.n_samples} điểm</option>)}
+                </optgroup>}
+                {isSavedDataset(selectedDatasetId) && !savedDatasets.some((item) => item.id === selectedDatasetId) && <option value={selectedDatasetId}>{dataset?.name} · Phiên hiện tại</option>}
               </select>
+              {isSavedDataset(selectedDatasetId) && <button type="button" className="data-button shrink-0" aria-label="Xóa bộ dữ liệu đã nhập" disabled={libraryBusy || !savedDatasets.some((item) => item.id === selectedDatasetId)} onClick={() => setDeleteTarget(savedDatasets.find((item) => item.id === selectedDatasetId) ?? null)}><Trash2 size={15} /><span>Xóa</span></button>}
+              </div>
+              {savedDatasets.length > 0 && <p className="text-xs text-slate-600">Dữ liệu đã nhập được lưu trên trình duyệt này, có thể chọn lại sau khi tải lại trang.</p>}
+              {libraryError && <div className="space-y-1 text-xs text-amber-800"><p>{libraryError}</p><button type="button" className="underline" onClick={() => { void refreshLibrary(); }}>Tải lại dữ liệu đã lưu</button></div>}
 
               {dataset && (
                 <p className="text-xs leading-snug text-slate-600">
@@ -644,7 +700,7 @@ export function App() {
 
               <button
                 type="button"
-                disabled={simLoading || autoLoading || sessionLoading || !dataset || matrixDirty || !!dataDraft}
+                disabled={simLoading || autoLoading || sessionLoading || libraryBusy || !dataset || matrixDirty || !!dataDraft}
                 onClick={() => handleRunSimulation(true)}
                 className="flex w-full items-center justify-center gap-2 rounded-md bg-blue-700 px-4 py-2.5 text-[13px] font-semibold text-white shadow-xs hover:bg-blue-800 disabled:opacity-50"
               >
@@ -1448,16 +1504,32 @@ export function App() {
           {!dataEditing ? <ResultsTable dataset={dataset} simulation={simulation} currentStep={currentStep} view={resultsView} onViewChange={setResultsView}
             constraints={constraints} selectedPoint={selectedPoint} onSelectPoint={(point) => { setSelectedPoint(point); setInspectorTab("point"); }}
             onViewPoint={() => { setDataOpen(false); setInspectorTab("point"); window.scrollTo({ top: 0, behavior: "smooth" }); }} />
-            : <DataEditor dataset={dataset} draft={dataDraft} onChange={setDataDraft} page={dataPage} onPageChange={setDataPage} onApply={(loaded, structureChanged) => {
+            : <DataEditor dataset={dataset} draft={dataDraft} onChange={setDataDraft} page={dataPage} onPageChange={setDataPage} onApply={async (loaded, structureChanged) => {
               if (structureChanged && (constraints.u_bar_entries.length || matrixDirty) && !window.confirm("Thêm/xóa điểm sẽ xóa ma trận và bản nháp ràng buộc vì ID điểm thay đổi. Tiếp tục?")) return;
+              let next = loaded;
+              const revision = configRevision.current;
+              if (isSavedDataset(dataset.dataset_id)) {
+                next = await saveDataset(loaded, dataset.dataset_id);
+                await refreshLibrary();
+                if (revision !== configRevision.current) return;
+              }
               configRevision.current += 1;
               if (structureChanged) setConstraints(EMPTY_CONSTRAINTS);
-              setDataset(loaded); setSelectedDatasetId(loaded.dataset_id); setDataDraft(null); setSimulation(null); setIsPlaying(false); setCurrentStep(0);
-              if (nClusters > loaded.n_samples) setNClusters(Math.max(2, loaded.n_samples));
+              setDataset(next); setSelectedDatasetId(next.dataset_id); setDataDraft(null); setSimulation(null); setIsPlaying(false); setCurrentStep(0);
+              if (nClusters > next.n_samples) setNClusters(Math.max(2, next.n_samples));
               setCustomCenters2d([]); setInitMethod("kmeans++"); setSelectedPoint(0); setDataEditing(false); setResultsView(DEFAULT_RESULTS_VIEW);
               setNotice("Đã áp dụng dữ liệu chỉnh sửa. Chạy lại mô phỏng để xem kết quả mới.");
             }} />}
         </>}
+      </WorkspaceDialog>
+
+      <WorkspaceDialog open={deleteTarget !== null} title="Xóa dữ liệu đã nhập?" onClose={() => { if (!libraryBusy) setDeleteTarget(null); }}>
+        <div className="space-y-4 p-5 text-sm">
+          <p>Xóa “{deleteTarget?.name}” khỏi danh sách đã lưu trên trình duyệt này. File CSV gốc trên máy vẫn giữ nguyên.</p>
+          {deleteTarget?.id === selectedDatasetId && <p>Bộ này đang được sử dụng. Sau khi xóa, ứng dụng chuyển về Iris và xóa ràng buộc, bản nháp cùng kết quả hiện tại.</p>}
+          {libraryError && <p role="alert" className="text-red-800">{libraryError}</p>}
+          <div className="flex flex-wrap justify-end gap-2"><button type="button" className="data-button" disabled={libraryBusy} onClick={() => setDeleteTarget(null)}>Giữ dữ liệu</button><button type="button" className="rounded-md bg-red-700 px-4 py-2 font-semibold text-white hover:bg-red-800 disabled:opacity-50" disabled={libraryBusy} onClick={() => { void removeImportedDataset(); }}>{libraryBusy ? "Đang xóa…" : "Xóa dữ liệu"}</button></div>
+        </div>
       </WorkspaceDialog>
       <WorkspaceDialog open={matrixOpen && algorithm === "sSFCM" && !!dataset} title="Ma trận bán giám sát Ū" onClose={closeMatrix}>
         {matrixOpen && dataset && algorithm === "sSFCM" && <MatrixEditor dataset={dataset} nClusters={nClusters}
@@ -1477,7 +1549,7 @@ export function App() {
       <CsvModal
         open={csvOpen}
         onClose={() => setCsvOpen(false)}
-        onLoaded={applyImportedDataset}
+        onLoaded={importAndSaveDataset}
       />
     </div>
   );

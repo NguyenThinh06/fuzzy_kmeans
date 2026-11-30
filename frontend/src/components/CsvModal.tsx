@@ -6,7 +6,7 @@ import { WorkspaceDialog } from "./WorkspaceDialog";
 import { Pagination } from "./Pagination";
 import { FilePicker } from "./FilePicker";
 
-interface Props { open: boolean; onClose: () => void; onLoaded: (dataset: DatasetData) => void; }
+interface Props { open: boolean; onClose: () => void; onLoaded: (dataset: DatasetData) => void | Promise<void>; }
 
 export function CsvModal({ open, onClose, onLoaded }: Props) {
   const [name, setName] = useState("Dữ liệu tùy chỉnh");
@@ -43,7 +43,7 @@ export function CsvModal({ open, onClose, onLoaded }: Props) {
 
   const canApply = !!preview?.valid && previewKey === configKey && !loading && !fileError && !error && !applying;
 
-  return <WorkspaceDialog open={open} title="Nhập dữ liệu CSV" onClose={onClose}>
+  return <WorkspaceDialog open={open} title="Nhập dữ liệu CSV" onClose={() => { if (!applying) onClose(); }}>
     <form onSubmit={async (event) => {
       event.preventDefault();
       if (!canApply) return;
@@ -51,7 +51,7 @@ export function CsvModal({ open, onClose, onLoaded }: Props) {
       const key = configKey;
       try {
         const data = await parseCsvDataset({ csv_text: text, label_column: label === "" ? null : Number(label), redundant_columns: excluded, has_header: header, delimiter, name: name.trim() || "Dữ liệu CSV" });
-        if (latest.current.open && latest.current.configKey === key) onLoaded(data);
+        if (latest.current.open && latest.current.configKey === key) await onLoaded(data);
       } catch (err) { if (latest.current.open) setError((err as Error).message); }
       finally { setApplying(false); }
     }}>
@@ -101,7 +101,7 @@ export function CsvModal({ open, onClose, onLoaded }: Props) {
       </>}
       {!text.trim() && <p className="p-8 text-center text-slate-600">Bảng xem trước xuất hiện ngay sau khi bạn chọn file hoặc dán nội dung.</p>}
       <div className="dialog-actions flex justify-end gap-2">
-        <button type="button" className="data-button" onClick={onClose}>Đóng, giữ bản nháp</button>
+        <button type="button" className="data-button" disabled={applying} onClick={onClose}>Đóng, giữ bản nháp</button>
         <button type="submit" disabled={!canApply} className="rounded-md bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50">{applying ? "Đang chuẩn bị dữ liệu…" : "Sử dụng dữ liệu"}</button>
       </div>
     </form>

@@ -18,6 +18,7 @@
 - Popup dữ liệu và kết quả: thuộc tính gốc, nhãn thật nếu có, cụm được gán, độ thuộc U và ràng buộc Ū; lọc, phân trang, chọn điểm trên đồ thị và xuất CSV.
 - Nhập ma trận bán giám sát Ū bằng tay, dán vùng ô từ Excel hoặc import CSV; tải file mẫu và xuất lại ma trận.
 - Bảng xem trước ngay trong popup nhập CSV, chọn vai trò cột và báo lỗi từng ô trước khi áp dụng.
+- Tự lưu CSV đã nhập vào nhóm **Dữ liệu đã nhập** trong bảng chọn; chọn lại sau khi tải lại trang, cập nhật khi sửa dữ liệu và xóa từng bộ khi không cần.
 - Chỉnh sửa dữ liệu, thêm/xóa điểm; giữ bản nháp khi đóng popup. Lưu/mở phiên JSON để khôi phục dữ liệu, cấu hình, ràng buộc và bản nháp sau khi đóng trình duyệt.
 - Chỉ số nội bộ SSWC, ASSWC, SWC, ASWC, PBM, VRC, DBI; chỉ số ngoại bộ ARI, Jaccard, RI, Accuracy và ma trận nhầm lẫn khi có nhãn thật.
 
@@ -45,6 +46,7 @@ point_id,cluster_1,cluster_2,cluster_3
 ## Nhập, sửa dữ liệu và lưu phiên
 
 - **Nhập dữ liệu CSV:** chọn file hoặc dán nội dung, xem bảng ngay bên dưới. Chọn dấu phân cách, dòng tiêu đề, cột nhãn và các cột bỏ qua. CSV có dấu ngoặc kép, dấu phẩy trong nhãn và nhãn có khoảng trắng được giữ nguyên. Ô trống hoặc không phải số trong cột thuộc tính được báo theo ID dòng dữ liệu và cột. Chỉ bấm **Sử dụng dữ liệu** khi bảng hợp lệ; thao tác này thay dữ liệu và xóa ràng buộc/kết quả cũ.
+- **Dữ liệu đã nhập:** sau khi sử dụng CSV hợp lệ, bộ dữ liệu tự lưu bằng IndexedDB trên trình duyệt và địa chỉ ứng dụng hiện tại. Chọn lại trong danh sách để mở; tên trùng được thêm `(2)`, `(3)`… Sửa rồi áp dụng sẽ cập nhật đúng bộ đã lưu. Nút **Xóa** cạnh danh sách có bước xác nhận; xóa bộ đang dùng sẽ chuyển về Iris và xóa ràng buộc/bản nháp/kết quả liên quan. Dữ liệu UCI và file gốc trên máy không bị xóa. Nếu trình duyệt không cho lưu, CSV vẫn dùng tạm được và ứng dụng báo rõ; dùng xuất CSV hoặc lưu phiên để giữ bản sao. Xóa dữ liệu trình duyệt, đổi trình duyệt hoặc đổi địa chỉ/cổng ứng dụng sẽ không giữ cùng thư viện dữ liệu.
 - **Chỉnh sửa dữ liệu:** trong popup dữ liệu, chọn tab chỉnh sửa để sửa giá trị, nhãn, tên thuộc tính hoặc thêm/xóa điểm. Áp dụng sẽ chạy lại bước chuẩn bị dữ liệu và xóa kết quả cũ. Thêm/xóa điểm làm đổi ID nên cần xóa ràng buộc; sửa giá trị trên cùng điểm giữ ràng buộc. Đóng popup có thể giữ bản nháp, bỏ thay đổi hoặc tiếp tục sửa.
 - **Lưu phiên / Mở phiên:** dùng file JSON phiên bản 1, tối đa 20 MB. Lưu dữ liệu gốc, thuật toán, tham số, tâm tùy chỉnh, ma trận đang áp dụng và cả bản nháp chưa hợp lệ. Mở phiên kiểm tra file trước khi thay workspace, tính lại phép chiếu và yêu cầu chạy lại kết quả. Phiên không lưu lịch sử mô phỏng để tránh dùng kết quả cũ với cấu hình mới. Bản nháp chỉ ở bộ nhớ trình duyệt đến khi lưu phiên; tải lại trang sẽ mất bản nháp chưa lưu.
 - Giới hạn dữ liệu: 5 MB cho file CSV, 10.000 điểm, 100 thuộc tính và 500.000 ô. Mô phỏng lưu đủ mọi vòng lặp; cấu hình có `số điểm × số cụm × max_iter > 2.000.000` bị từ chối kèm hướng dẫn giảm cấu hình, không âm thầm lấy mẫu.
