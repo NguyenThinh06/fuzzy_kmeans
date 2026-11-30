@@ -1,8 +1,9 @@
 import { useMemo, useRef, useState } from "react";
-import { Download, Upload } from "lucide-react";
+import { Download } from "lucide-react";
 import type { ConstraintState, DatasetData } from "../types";
 import { downloadCsv, emptyMatrix, entriesToMatrix, matrixCsv, matrixToEntries, parseDelimited, parseMatrixCsv } from "../matrix";
 import { Pagination } from "./Pagination";
+import { FilePicker } from "./FilePicker";
 
 interface Props {
   dataset: DatasetData;
@@ -23,7 +24,6 @@ export function MatrixEditor({ dataset, nClusters: k, constraints, onApply, draf
   const [notice, setNotice] = useState("");
   const [importError, setImportError] = useState("");
   const [reading, setReading] = useState(false);
-  const fileRef = useRef<HTMLInputElement>(null);
   const pageSize = 20;
   const page = Math.min(savedPage, Math.max(0, Math.ceil(n / pageSize) - 1));
 
@@ -70,12 +70,8 @@ export function MatrixEditor({ dataset, nClusters: k, constraints, onApply, draf
           </div>
           <span className="text-xs font-medium text-blue-800">{dirty ? "Bản nháp chưa áp dụng" : `${constraints.u_bar_entries.length} ô ràng buộc đang áp dụng`}</span>
         </div>
+        <FilePicker label="Import ma trận CSV" inputLabel="File ma trận bán giám sát" accept=".csv,.txt,.tsv" hint="Hỗ trợ CSV, TXT và TSV · Tối đa 5 MB" disabled={!n || reading} onSelect={importFile} />
         <div className="flex flex-wrap gap-2">
-          <button type="button" className="data-button" disabled={!n || reading} onClick={() => fileRef.current?.click()}><Upload size={14} />Import ma trận CSV</button>
-          <input ref={fileRef} type="file" accept=".csv,.txt,.tsv" className="sr-only" aria-label="File ma trận bán giám sát" disabled={reading} onChange={(e) => {
-            const file = e.target.files?.[0]; e.target.value = "";
-            if (file) void importFile(file);
-          }} />
           <button type="button" className="data-button" disabled={!n} onClick={() => downloadCsv(`mau-ma-tran-${n}x${k}.csv`, matrixCsv(emptyMatrix(n, k), k))}><Download size={14} />Tải file mẫu</button>
           <button type="button" className="data-button" disabled={!!validation.error || !n} onClick={() => downloadCsv(`ma-tran-${dataset.dataset_id}.csv`, matrixCsv(draft, k))}><Download size={14} />Xuất ma trận CSV</button>
           <button type="button" className="data-button" disabled={!n || reading} onClick={() => changeDraft(emptyMatrix(n, k), "Đã đưa bản nháp về 0. Bấm Áp dụng để xóa ràng buộc đang dùng.")}>Đưa bản nháp về 0</button>

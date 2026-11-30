@@ -17,7 +17,10 @@ async function closeMatrix(page: Page) { await matrixDialog(page).getByRole("but
 async function openData(page: Page) { await page.getByRole("button", { name: "Dữ liệu & kết quả", exact: true }).click(); }
 async function closeData(page: Page) { await dataDialog(page).getByRole("button", { name: "Đóng Dữ liệu & kết quả", exact: true }).click(); }
 async function importMatrix(page: Page, text: string) {
-  await page.getByLabel("File ma trận bán giám sát").setInputFiles({ name: "supervision.csv", mimeType: "text/csv", buffer: Buffer.from(text) });
+  const choosing = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Import ma trận CSV", exact: true }).click();
+  await (await choosing).setFiles({ name: "supervision.csv", mimeType: "text/csv", buffer: Buffer.from(text) });
+  await expect(page.getByText("supervision.csv", { exact: true })).toBeVisible();
 }
 async function run(page: Page) {
   const response = page.waitForResponse((r) => r.url().endsWith("/api/simulate") && r.request().method() === "POST");
@@ -28,7 +31,10 @@ async function run(page: Page) {
 }
 async function importData(page: Page, text: string) {
   await page.getByRole("button", { name: "Nhập dữ liệu CSV", exact: true }).click();
-  await page.getByLabel("File dữ liệu CSV", { exact: true }).setInputFiles({ name: "custom.csv", mimeType: "text/csv", buffer: Buffer.from(text) });
+  const choosing = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Chọn file CSV", exact: true }).click();
+  await (await choosing).setFiles({ name: "custom.csv", mimeType: "text/csv", buffer: Buffer.from(text) });
+  await expect(page.getByText("custom.csv", { exact: true })).toBeVisible();
 }
 
 test("matrix import, simulation, filtering, CSV download and graph selection", async ({ page }) => {

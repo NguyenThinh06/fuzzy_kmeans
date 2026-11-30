@@ -4,6 +4,7 @@ import { parseCsvDataset, previewCsv, type CsvPreview } from "../api";
 import type { DatasetData } from "../types";
 import { WorkspaceDialog } from "./WorkspaceDialog";
 import { Pagination } from "./Pagination";
+import { FilePicker } from "./FilePicker";
 
 interface Props { open: boolean; onClose: () => void; onLoaded: (dataset: DatasetData) => void; }
 
@@ -56,11 +57,7 @@ export function CsvModal({ open, onClose, onLoaded }: Props) {
     }}>
       <div className="space-y-4 p-4 text-sm">
         <p className="text-slate-600">Chọn file để xem bảng bên dưới. Dữ liệu đang mô phỏng chỉ thay đổi khi bấm Sử dụng dữ liệu. Tối đa 5 MB, 10.000 điểm và 100 thuộc tính.</p>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <label className="space-y-1">Chọn file CSV / DATA / TXT
-            <input className="block w-full text-sm" type="file" accept=".csv,.data,.dat,.txt,.tsv" aria-label="File dữ liệu CSV" onChange={async (e) => {
-              const file = e.target.files?.[0]; e.target.value = "";
-              if (!file) return;
+        <FilePicker label="Chọn file CSV" inputLabel="File dữ liệu CSV" accept=".csv,.data,.dat,.txt,.tsv" hint="Hỗ trợ CSV, DATA, TXT và TSV · Tối đa 5 MB" disabled={applying} onSelect={async (file) => {
               const version = ++fileVersion.current;
               if (file.size > 5 * 1024 * 1024) { setFileError("File quá lớn. Chọn file tối đa 5 MB."); return; }
               setFileError("");
@@ -69,8 +66,8 @@ export function CsvModal({ open, onClose, onLoaded }: Props) {
                 if (version !== fileVersion.current) return;
                 setText(content); setName(file.name.replace(/\.[^.]+$/, "")); setLabel(""); setExcluded([]); setPage(0); setPreview(null); setPreviewKey(""); setError("");
               } catch { setFileError("Không đọc được file. Hãy chọn lại."); }
-            }} />
-          </label>
+        }} />
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <label className="space-y-1">Tên dữ liệu<input className="data-input block w-full" value={name} onChange={(e) => setName(e.target.value)} maxLength={200} /></label>
           <label className="space-y-1">Dấu phân cách<select className="data-input block w-full" value={delimiter} onChange={(e) => { setDelimiter(e.target.value); setPage(0); setLabel(""); setExcluded([]); }}>
             <option value="auto">Tự nhận diện</option><option value="comma">Dấu phẩy (,)</option><option value="semicolon">Dấu chấm phẩy (;)</option><option value="tab">Tab</option><option value="space">Khoảng trắng</option>
