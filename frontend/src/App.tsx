@@ -8,7 +8,6 @@ import {
   MousePointer,
   Pause,
   Play,
-  PlusCircle,
   SkipBack,
   SkipForward,
   Sparkles,
@@ -214,32 +213,6 @@ export function App() {
     setScaleMode(mode);
   };
 
-  const handleCreateBlank2d = () => {
-    const blank: DatasetData = {
-      dataset_id: "custom",
-      name: "Bảng vẽ 2D tự tạo",
-      description: "Chấm thêm các điểm trực tiếp trên đồ thị để thử nghiệm.",
-      n_samples: 0,
-      n_features: 2,
-      suggested_k: 2,
-      is_2d_native: true,
-      feature_names: ["x₁", "x₂"],
-      points_raw: [],
-      points_2d: [],
-      true_labels: null,
-      true_label_indices: null,
-    };
-    setDataset(blank);
-    setSelectedDatasetId("custom");
-    setConstraints(EMPTY_CONSTRAINTS);
-    setDataDraft(null);
-    setSimulation(null);
-    setCustomCenters2d([]);
-    setSelectedPoint(null);
-    setToolMode("add_point");
-    setScaleMode("none");
-  };
-
   const handleRunSimulation = async (autoPlay = true) => {
     if (matrixDirty || dataDraft) {
       setErrorMsg("Hãy áp dụng hoặc hủy bản nháp dữ liệu / ma trận trước khi chạy mô phỏng.");
@@ -340,32 +313,6 @@ export function App() {
   };
 
   const handleCanvasBlankClick = (wx: number, wy: number) => {
-    if (toolMode === "add_point" && dataset?.is_2d_native && dataset.n_features === 2) {
-      const rounded: [number, number] = [
-        Number(wx.toFixed(3)),
-        Number(wy.toFixed(3)),
-      ];
-      setDataset((prev) => {
-        if (!prev) return prev;
-        const nextRaw = [...prev.points_raw, rounded];
-        const next2d = [...prev.points_2d, rounded];
-        const nextIdx = nextRaw.length - 1;
-        setSelectedPoint(nextIdx);
-        return {
-          ...prev,
-          dataset_id: "custom",
-          true_labels: null,
-          true_label_indices: null,
-          n_samples: nextRaw.length,
-          points_raw: nextRaw,
-          points_2d: next2d,
-        };
-      });
-      setDataDraft(null);
-      setSimulation(null);
-      return;
-    }
-
     if (toolMode === "custom_center" && dataset?.is_2d_native && dataset.n_features === 2) {
       setInitMethod("custom");
       setCustomCenters2d((prev) => {
@@ -516,17 +463,6 @@ export function App() {
                 <h2 className="text-[13px] font-bold uppercase tracking-wide text-slate-800 whitespace-nowrap">
                   Dữ liệu &amp; Khởi tạo
                 </h2>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={handleCreateBlank2d}
-                    className="inline-flex items-center gap-1 whitespace-nowrap rounded border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                    title="Tạo mặt phẳng trống để tự vẽ điểm 2D"
-                  >
-                    <PlusCircle className="h-3.5 w-3.5" />
-                    Vẽ 2D
-                  </button>
-                </div>
               </div>
 
               <select
@@ -829,7 +765,6 @@ export function App() {
                     ...(algorithm === "sSFCM" ? [{ id: "u_bar", label: "Gán sàn ū", icon: Crosshair }] : []),
                     ...(dataset?.is_2d_native && dataset.n_features === 2
                       ? [
-                          { id: "add_point", label: "+ Điểm 2D", icon: PlusCircle },
                           { id: "custom_center", label: "+ Tâm V₀", icon: Crosshair },
                         ]
                       : []),

@@ -404,7 +404,7 @@ export const ScatterCanvas: React.FC<ScatterCanvasProps> = ({
     const sx = e.clientX - rect.left;
     const sy = e.clientY - rect.top;
 
-    if (toolMode === "add_point" || toolMode === "custom_center") {
+    if (toolMode === "custom_center") {
       if (sx >= pad && sx <= pad + plotW && sy >= pad && sy <= pad + plotH) {
         const [wx, wy] = screenToWorld(sx, sy);
         onCanvasBlankClick?.(wx, wy);
@@ -432,7 +432,7 @@ export const ScatterCanvas: React.FC<ScatterCanvasProps> = ({
 
   const hoverPointDetails = hoverInfo !== null ? points2d[hoverInfo.index] : null;
   const cursorClass =
-    toolMode === "add_point" || toolMode === "custom_center"
+    toolMode === "custom_center"
       ? "cursor-crosshair"
       : "cursor-pointer";
 

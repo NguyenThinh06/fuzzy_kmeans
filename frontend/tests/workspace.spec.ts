@@ -9,6 +9,7 @@ async function load(page: Page, matrix = true) {
   await expect(page.getByLabel("Số cụm (k)")).toHaveValue("3");
   await expect(page.getByRole("button", { name: "Tải CSV", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Công thức & Chỉ số", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Vẽ 2D", exact: true })).toHaveCount(0);
   if (matrix) await openMatrix(page);
 }
 async function openMatrix(page: Page) { await page.getByRole("button", { name: /^Ma trận bán giám sát Ū/ }).click(); }
@@ -168,6 +169,8 @@ test("CSV preview handles quoted labels, column roles and applies only on reques
   await expect(dataDialog(page).getByRole("columnheader", { name: "x", exact: true })).toBeVisible();
   await expect(dataDialog(page)).toContainText("nhãn, A");
   await expect(dataDialog(page).getByRole("columnheader", { name: "id", exact: true })).toHaveCount(0);
+  await closeData(page);
+  await expect(page.getByRole("button", { name: "+ Điểm 2D", exact: true })).toHaveCount(0);
 });
 
 test("CSV errors block apply; closing and reopening preserves the file preview", async ({ page }) => {

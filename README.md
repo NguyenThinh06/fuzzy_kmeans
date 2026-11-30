@@ -14,7 +14,7 @@
 - Gán/xóa sàn độ thuộc trực tiếp trên đồ thị hoặc sinh từ nhãn thật theo tỷ lệ, chiến lược chọn điểm và mức gán sai nhãn.
 - Chọn tâm bằng K-Means++, ngẫu nhiên hoặc đặt tay trên dữ liệu 2D gốc.
 - Sáu bộ dữ liệu UCI trong danh sách chọn: Iris (mặc định), Wine, Ecoli, Glass, WDBC và Vertebral Column.
-- Nhập CSV/DATA/TXT hoặc tự vẽ điểm 2D; chuẩn hóa Min-Max/Z-Score và chiếu PCA để hiển thị dữ liệu nhiều chiều.
+- Nhập CSV/DATA/TXT; chuẩn hóa Min-Max/Z-Score và chiếu PCA để hiển thị dữ liệu nhiều chiều.
 - Popup dữ liệu và kết quả: thuộc tính gốc, nhãn thật nếu có, cụm được gán, độ thuộc U và ràng buộc Ū; lọc, phân trang, chọn điểm trên đồ thị và xuất CSV.
 - Nhập ma trận bán giám sát Ū bằng tay, dán vùng ô từ Excel hoặc import CSV; tải file mẫu và xuất lại ma trận.
 - Bảng xem trước ngay trong popup nhập CSV, chọn vai trò cột và báo lỗi từng ô trước khi áp dụng.

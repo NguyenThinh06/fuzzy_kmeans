@@ -92,7 +92,7 @@ export interface SimulationResponse {
   confusion_matrix: ConfusionMatrixPayload | null;
 }
 
-export type CanvasToolMode = "inspect" | "u_bar" | "add_point" | "custom_center";
+export type CanvasToolMode = "inspect" | "u_bar" | "custom_center";
 
 export const CLUSTER_PALETTE = [
   "#2563eb", // Blue
