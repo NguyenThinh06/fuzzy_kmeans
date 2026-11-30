@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+*.log
+
+# Reference repo from previous cohort (kept locally only)
+Project1/
+
+# Tooling / IDE
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+.impeccable/
