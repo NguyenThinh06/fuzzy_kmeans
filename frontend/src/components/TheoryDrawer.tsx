@@ -15,10 +15,10 @@ export const TheoryDrawer: React.FC<TheoryDrawerProps> = ({ open, onClose }) => 
         <div className="flex items-center justify-between border-b border-slate-200 pb-4">
           <div>
             <h2 className="text-lg font-bold text-slate-900">
-              Cơ sở Toán học & Hướng dẫn Đọc Chỉ số
+              Cơ sở Toán học &amp; Hướng dẫn Đọc Chỉ số
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Tổng hợp từ Yasunori (2009), Khang et al. (2020–2021) và Vendramin et al. (2010)
+            <p className="text-sm text-slate-500 mt-0.5">
+              Tóm tắt công thức các thuật toán phân cụm mờ có ràng buộc và bộ chỉ số đánh giá
             </p>
           </div>
           <button
@@ -34,7 +34,7 @@ export const TheoryDrawer: React.FC<TheoryDrawerProps> = ({ open, onClose }) => 
         <div className="mt-5 space-y-6 text-sm text-slate-700 leading-relaxed">
           <section>
             <h3 className="font-semibold text-slate-900 text-base">
-              1. Nhánh Ràng buộc Độ thuộc Giám sát (Yasunori et al., 2009)
+              1. Ràng buộc Độ thuộc Giám sát (sSFCM &amp; eSFCM)
             </h3>
             <div className="mt-2 space-y-2 rounded-lg bg-slate-50 p-3.5 border border-slate-200">
               <p>
@@ -59,7 +59,7 @@ export const TheoryDrawer: React.FC<TheoryDrawerProps> = ({ open, onClose }) => 
 
           <section>
             <h3 className="font-semibold text-slate-900 text-base">
-              2. Nhánh Đa hệ số mờ hóa (Khóa trước — Khang et al., 2020–2021)
+              2. Đa hệ số mờ hóa (MC-FCM &amp; sSMC-FCM)
             </h3>
             <div className="mt-2 space-y-2 rounded-lg bg-slate-50 p-3.5 border border-slate-200">
               <p>
@@ -103,10 +103,10 @@ export const TheoryDrawer: React.FC<TheoryDrawerProps> = ({ open, onClose }) => 
 
           <section>
             <h3 className="font-semibold text-slate-900 text-base">
-              4. Hệ thống Đánh giá Hiệu năng (Vendramin et al., 2010)
+              4. Chỉ số Đánh giá Hiệu năng Phân cụm
             </h3>
             <div className="mt-2 overflow-hidden rounded-lg border border-slate-200">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-left text-[13px]">
                 <thead className="bg-slate-100 text-slate-700">
                   <tr>
                     <th className="px-3 py-2">Chỉ số</th>

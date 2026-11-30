@@ -27,6 +27,7 @@ body,
 #root {
   height: 100%;
   margin: 0;
+  font-size: 15px;
   background-color: var(--bg-canvas);
   color: var(--text-primary);
   font-family: "Be Vietnam Pro", "Segoe UI", system-ui, -apple-system, sans-serif;

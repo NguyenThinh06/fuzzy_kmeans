@@ -20,14 +20,14 @@ export const AlgorithmParamsPanel: React.FC<AlgorithmParamsPanelProps> = ({
 
   if (algorithm === "HCM" || algorithm === "sSFCM_m1") {
     return (
-      <div className="rounded-md bg-slate-50 px-3 py-2 text-xs text-slate-600 border border-slate-200">
+      <div className="rounded-md bg-slate-50 px-3 py-2 text-[13px] text-slate-600 border border-slate-200">
         Thuật toán này chạy với bậc mờ hóa cứng <span className="font-mono-num font-semibold">m = 1</span>.
       </div>
     );
   }
 
   return (
-    <div className="space-y-2.5 rounded-md bg-slate-50 p-3 border border-slate-200 text-xs">
+    <div className="space-y-2.5 rounded-md bg-slate-50 p-3 border border-slate-200 text-[13px]">
       {(algorithm === "FCM" || algorithm === "sSFCM" || algorithm === "PC-FCM") && (
         <div>
           <div className="flex justify-between mb-1">
@@ -108,7 +108,7 @@ export const AlgorithmParamsPanel: React.FC<AlgorithmParamsPanelProps> = ({
               className="w-20 rounded border border-slate-300 bg-white px-2 py-0.5 text-right font-mono-num"
             />
           </div>
-          <p className="text-[11px] text-slate-500">
+          <p className="text-xs text-slate-500">
             {scaleMode === "minmax"
               ? "Đang chuẩn hóa [0,1]: gợi ý λ từ 5 đến 15."
               : "Dữ liệu không chuẩn hóa: gợi ý λ từ 0.05 đến 1.0."}

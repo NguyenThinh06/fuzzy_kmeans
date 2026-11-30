@@ -475,17 +475,17 @@ export function App() {
     <div className="flex min-h-screen flex-col bg-[#f5f7fa] text-slate-900">
       {/* Header Navigation */}
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-3 px-4 py-2.5">
+        <div className="flex w-full flex-wrap items-center justify-between gap-3 px-3.5 py-2">
           <div className="flex items-center gap-3">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-700 text-white font-bold text-sm">
               FK
             </div>
             <div>
-              <h1 className="text-sm font-bold leading-tight text-slate-900">
+              <h1 className="text-base font-bold leading-tight text-slate-900">
                 Phòng Thí Nghiệm Mô Phỏng Fuzzy K-Means Có Ràng Buộc
               </h1>
-              <div className="flex items-center gap-2 text-[11px] text-slate-500">
-                <span>sSFCM / eSFCM (Yasunori 2009) · MC-FCM &amp; sSMC-FCM · PC-FCM (ML/CL)</span>
+              <div className="flex items-center gap-2 text-xs text-slate-500">
+                <span>Mô phỏng phân cụm mờ bán giám sát &amp; ràng buộc cặp điểm</span>
                 <span className="text-slate-300">|</span>
                 <span
                   className={`inline-flex items-center gap-1 font-medium ${
@@ -497,7 +497,7 @@ export function App() {
                   }`}
                 >
                   <span
-                    className={`h-1.5 w-1.5 rounded-full ${
+                    className={`h-2 w-2 rounded-full ${
                       apiOk === true
                         ? "bg-emerald-600"
                         : apiOk === false
@@ -528,13 +528,13 @@ export function App() {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id as MainTab)}
-                  className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition ${
+                  className={`inline-flex items-center gap-1.5 rounded-md px-3.5 py-1.5 text-[13px] font-medium transition ${
                     active
                       ? "bg-white text-blue-800 shadow-2xs"
                       : "text-slate-600 hover:text-slate-900"
                   }`}
                 >
-                  <Icon className="h-3.5 w-3.5" />
+                  <Icon className="h-4 w-4" />
                   {tab.label}
                 </button>
               );
@@ -544,9 +544,9 @@ export function App() {
           <button
             type="button"
             onClick={() => setTheoryOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3.5 py-1.5 text-[13px] font-medium text-slate-700 hover:bg-slate-50"
           >
-            <BookOpen className="h-3.5 w-3.5 text-blue-700" />
+            <BookOpen className="h-4 w-4 text-blue-700" />
             Công thức &amp; Chỉ số
           </button>
         </div>
@@ -554,7 +554,7 @@ export function App() {
 
       {/* Main Content */}
       {activeTab === "compare" ? (
-        <main className="mx-auto w-full max-w-[1600px] flex-1 p-4">
+        <main className="w-full flex-1 px-3.5 py-3">
           <CompareTab
             dataset={dataset}
             algorithmsMeta={algorithmsMeta}
@@ -567,7 +567,7 @@ export function App() {
           />
         </main>
       ) : activeTab === "benchmark" ? (
-        <main className="mx-auto w-full max-w-[1600px] flex-1 p-4">
+        <main className="w-full flex-1 px-3.5 py-3">
           <BenchmarkTab
             dataset={dataset}
             algorithmsMeta={algorithmsMeta}
@@ -581,31 +581,31 @@ export function App() {
           />
         </main>
       ) : (
-        <main className="mx-auto grid w-full max-w-[1600px] flex-1 grid-cols-1 gap-4 p-4 lg:grid-cols-12">
+        <main className="grid w-full flex-1 grid-cols-1 gap-2.5 px-2.5 py-2.5 lg:grid-cols-[312px_minmax(0,1fr)_330px] xl:grid-cols-[328px_minmax(0,1fr)_348px]">
           {/* CỘT TRÁI: Cấu hình Dữ liệu, Thuật toán & Ràng buộc */}
-          <aside className="space-y-3 lg:col-span-3">
+          <aside className="space-y-2.5 lg:max-h-[calc(100vh-76px)] lg:overflow-y-auto lg:pr-0.5">
             {/* Khối 1: Dữ liệu & Khởi tạo */}
             <section className="rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs space-y-2.5">
-              <div className="flex items-center justify-between">
-                <h2 className="text-xs font-bold uppercase tracking-wide text-slate-700">
+              <div className="flex items-center justify-between gap-1">
+                <h2 className="text-[13px] font-bold uppercase tracking-wide text-slate-800 whitespace-nowrap">
                   Dữ liệu &amp; Khởi tạo
                 </h2>
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => setCsvOpen(true)}
-                    className="inline-flex items-center gap-1 rounded border border-slate-300 px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
+                    className="inline-flex items-center gap-1 whitespace-nowrap rounded border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
                   >
-                    <FileSpreadsheet className="h-3 w-3" />
+                    <FileSpreadsheet className="h-3.5 w-3.5" />
                     Tải CSV
                   </button>
                   <button
                     type="button"
                     onClick={handleCreateBlank2d}
-                    className="inline-flex items-center gap-1 rounded border border-slate-300 px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
+                    className="inline-flex items-center gap-1 whitespace-nowrap rounded border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
                     title="Tạo mặt phẳng trống để tự vẽ điểm 2D"
                   >
-                    <PlusCircle className="h-3 w-3" />
+                    <PlusCircle className="h-3.5 w-3.5" />
                     Vẽ 2D
                   </button>
                 </div>
@@ -614,7 +614,7 @@ export function App() {
               <select
                 value={selectedDatasetId}
                 onChange={(e) => loadDatasetById(e.target.value, true)}
-                className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900"
+                className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-[13px] font-medium text-slate-900"
               >
                 {(selectedDatasetId === "custom" || selectedDatasetId === "custom_upload") && (
                   <option value={selectedDatasetId}>
@@ -633,12 +633,12 @@ export function App() {
               </select>
 
               {dataset && (
-                <p className="text-[11px] leading-snug text-slate-500">
+                <p className="text-xs leading-snug text-slate-600">
                   {dataset.description} ({dataset.n_samples} điểm · {dataset.n_features} chiều)
                 </p>
               )}
 
-              <div className="grid grid-cols-2 gap-2 text-xs">
+              <div className="grid grid-cols-2 gap-2 text-[13px]">
                 <div>
                   <label className="mb-1 block font-medium text-slate-700">Số cụm (k)</label>
                   <input
@@ -668,7 +668,7 @@ export function App() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2 text-xs">
+              <div className="grid grid-cols-2 gap-2 text-[13px]">
                 <div>
                   <label className="mb-1 block font-medium text-slate-700">Khởi tạo tâm</label>
                   <select
@@ -677,7 +677,7 @@ export function App() {
                       setInitMethod(e.target.value);
                       if (e.target.value === "custom") setToolMode("custom_center");
                     }}
-                    className="w-full rounded border border-slate-300 bg-white px-2 py-1"
+                    className="w-full rounded border border-slate-300 bg-white px-2 py-1.5"
                   >
                     <option value="kmeans++">K-Means++</option>
                     <option value="random">Ngẫu nhiên</option>
@@ -693,12 +693,12 @@ export function App() {
                     type="number"
                     value={seed}
                     onChange={(e) => setSeed(Number(e.target.value))}
-                    className="w-full rounded border border-slate-300 px-2 py-1 font-mono-num"
+                    className="w-full rounded border border-slate-300 px-2 py-1.5 font-mono-num"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2 text-xs">
+              <div className="grid grid-cols-2 gap-2 text-[13px]">
                 <div>
                   <label className="mb-1 block font-medium text-slate-700">Max lặp</label>
                   <input
@@ -709,7 +709,7 @@ export function App() {
                     onChange={(e) =>
                       setParams({ ...params, max_iter: Number(e.target.value) })
                     }
-                    className="w-full rounded border border-slate-300 px-2 py-1 font-mono-num"
+                    className="w-full rounded border border-slate-300 px-2 py-1.5 font-mono-num"
                   />
                 </div>
                 <div>
@@ -721,7 +721,7 @@ export function App() {
                     onChange={(e) =>
                       setParams({ ...params, epsilon: Number(e.target.value) })
                     }
-                    className="w-full rounded border border-slate-300 px-2 py-1 font-mono-num"
+                    className="w-full rounded border border-slate-300 px-2 py-1.5 font-mono-num"
                   />
                 </div>
               </div>
@@ -729,14 +729,14 @@ export function App() {
 
             {/* Khối 2: Thuật toán & Tham số */}
             <section className="rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs space-y-2.5">
-              <h2 className="text-xs font-bold uppercase tracking-wide text-slate-700">
+              <h2 className="text-[13px] font-bold uppercase tracking-wide text-slate-800">
                 Thuật toán phân cụm
               </h2>
 
               <select
                 value={algorithm}
                 onChange={(e) => setAlgorithm(e.target.value)}
-                className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900"
+                className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-[13px] font-semibold text-slate-900"
               >
                 {Object.entries(groupedAlgorithms).map(([grp, algs]) => (
                   <optgroup key={grp} label={grp}>
@@ -750,7 +750,7 @@ export function App() {
               </select>
 
               {activeAlgMeta && (
-                <p className="text-[11px] leading-snug text-slate-500">
+                <p className="text-xs leading-snug text-slate-600">
                   {activeAlgMeta.description}
                 </p>
               )}
@@ -766,9 +766,9 @@ export function App() {
                 type="button"
                 disabled={simLoading || !dataset}
                 onClick={() => handleRunSimulation(true)}
-                className="flex w-full items-center justify-center gap-2 rounded-md bg-blue-700 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-blue-800 disabled:opacity-50"
+                className="flex w-full items-center justify-center gap-2 rounded-md bg-blue-700 px-4 py-2.5 text-[13px] font-semibold text-white shadow-xs hover:bg-blue-800 disabled:opacity-50"
               >
-                <Play className="h-3.5 w-3.5" />
+                <Play className="h-4 w-4" />
                 {simLoading ? "Đang tính toán..." : "Chạy mô phỏng từng bước"}
               </button>
             </section>
@@ -776,7 +776,7 @@ export function App() {
             {/* Khối 3: Công cụ Ràng buộc nhanh */}
             <section className="rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs space-y-2.5">
               <div className="flex items-center justify-between">
-                <h2 className="text-xs font-bold uppercase tracking-wide text-slate-700">
+                <h2 className="text-[13px] font-bold uppercase tracking-wide text-slate-800">
                   Thiết lập Ràng buộc
                 </h2>
                 <button
@@ -785,29 +785,29 @@ export function App() {
                     setConstraints(EMPTY_CONSTRAINTS);
                     setPendingPairStart(null);
                   }}
-                  className="inline-flex items-center gap-1 text-[11px] font-medium text-red-600 hover:text-red-700"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-red-600 hover:text-red-700"
                 >
-                  <Eraser className="h-3 w-3" />
+                  <Eraser className="h-3.5 w-3.5" />
                   Xóa hết
                 </button>
               </div>
 
               {dataset?.dataset_id === "yasunori_2009" && (
-                <div className="space-y-1 rounded-md border border-amber-200 bg-amber-50/70 p-2">
-                  <div className="text-[11px] font-semibold text-amber-900">
-                    Kịch bản mẫu Yasunori (2009) cho điểm biên #9, #10:
+                <div className="space-y-1.5 rounded-md border border-amber-200 bg-amber-50/70 p-2.5">
+                  <div className="text-xs font-semibold text-amber-900">
+                    Mẫu nhanh cho điểm ranh giới (#9, #10):
                   </div>
                   <div className="grid grid-cols-3 gap-1.5">
                     {[
-                      { label: "Case 1 (0.0)", val: 0 },
-                      { label: "Case 2 (0.3)", val: 0.3 },
-                      { label: "Case 3 (0.6)", val: 0.6 },
+                      { label: "Mức 0.0", val: 0 },
+                      { label: "Mức 0.3", val: 0.3 },
+                      { label: "Mức 0.6", val: 0.6 },
                     ].map((c) => (
                       <button
                         key={c.val}
                         type="button"
                         onClick={() => applyYasunoriPreset(c.val)}
-                        className="rounded border border-amber-300 bg-white px-1.5 py-1 text-[11px] font-medium text-amber-900 hover:bg-amber-100"
+                        className="rounded border border-amber-300 bg-white px-2 py-1 text-xs font-medium text-amber-900 hover:bg-amber-100"
                       >
                         {c.label}
                       </button>
@@ -817,10 +817,10 @@ export function App() {
               )}
 
               {dataset?.true_label_indices ? (
-                <div className="space-y-2 text-xs">
+                <div className="space-y-2.5 text-[13px]">
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="mb-1 block text-[11px] font-medium text-slate-600">
+                      <label className="mb-1 block text-xs font-medium text-slate-600">
                         Chiến lược chọn điểm
                       </label>
                       <select
@@ -828,14 +828,14 @@ export function App() {
                         onChange={(e) =>
                           setAutoMode(e.target.value as "stratified" | "borderline")
                         }
-                        className="w-full rounded border border-slate-300 bg-white px-2 py-1 text-[11px]"
+                        className="w-full rounded border border-slate-300 bg-white px-2 py-1.5 text-xs"
                       >
                         <option value="borderline">Điểm biên mơ hồ</option>
                         <option value="stratified">Phân tầng đều</option>
                       </select>
                     </div>
                     <div>
-                      <label className="mb-1 block text-[11px] font-medium text-slate-600">
+                      <label className="mb-1 block text-xs font-medium text-slate-600">
                         Tỷ lệ giám sát (%)
                       </label>
                       <input
@@ -844,14 +844,14 @@ export function App() {
                         max={80}
                         value={autoRate}
                         onChange={(e) => setAutoRate(Number(e.target.value))}
-                        className="w-full rounded border border-slate-300 px-2 py-1 font-mono-num text-[11px]"
+                        className="w-full rounded border border-slate-300 px-2 py-1.5 font-mono-num text-xs"
                       />
                     </div>
                   </div>
 
                   <div className="grid grid-cols-3 gap-1.5">
                     <div>
-                      <label className="mb-1 block text-[10.5px] text-slate-600">Độ tin cậy ū</label>
+                      <label className="mb-1 block text-xs text-slate-600">Độ tin cậy ū</label>
                       <input
                         type="number"
                         step={0.1}
@@ -859,35 +859,35 @@ export function App() {
                         max={1.0}
                         value={autoConf}
                         onChange={(e) => setAutoConf(Number(e.target.value))}
-                        className="w-full rounded border border-slate-300 px-1.5 py-1 font-mono-num text-[11px]"
+                        className="w-full rounded border border-slate-300 px-2 py-1.5 font-mono-num text-xs"
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block text-[10.5px] text-emerald-700">Số cặp ML</label>
+                      <label className="mb-1 block text-xs text-emerald-700">Số cặp ML</label>
                       <input
                         type="number"
                         min={0}
                         max={50}
                         value={autoMlCount}
                         onChange={(e) => setAutoMlCount(Number(e.target.value))}
-                        className="w-full rounded border border-slate-300 px-1.5 py-1 font-mono-num text-[11px]"
+                        className="w-full rounded border border-slate-300 px-2 py-1.5 font-mono-num text-xs"
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block text-[10.5px] text-red-700">Số cặp CL</label>
+                      <label className="mb-1 block text-xs text-red-700">Số cặp CL</label>
                       <input
                         type="number"
                         min={0}
                         max={50}
                         value={autoClCount}
                         onChange={(e) => setAutoClCount(Number(e.target.value))}
-                        className="w-full rounded border border-slate-300 px-1.5 py-1 font-mono-num text-[11px]"
+                        className="w-full rounded border border-slate-300 px-2 py-1.5 font-mono-num text-xs"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <div className="flex justify-between text-[11px] text-slate-600">
+                    <div className="flex justify-between text-xs text-slate-600">
                       <span>Thử nghiệm gán sai nhãn (%)</span>
                       <span className="font-mono-num font-semibold">{autoMislabel}%</span>
                     </div>
@@ -905,14 +905,14 @@ export function App() {
                   <button
                     type="button"
                     onClick={handleAutoGenerateConstraints}
-                    className="flex w-full items-center justify-center gap-1.5 rounded-md border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-100"
+                    className="flex w-full items-center justify-center gap-1.5 rounded-md border border-slate-300 bg-slate-50 px-3 py-2 text-[13px] font-medium text-slate-800 hover:bg-slate-100"
                   >
-                    <Sparkles className="h-3.5 w-3.5 text-amber-600" />
+                    <Sparkles className="h-4 w-4 text-amber-600" />
                     Sinh ràng buộc tự động
                   </button>
                 </div>
               ) : (
-                <p className="text-[11px] text-slate-500">
+                <p className="text-xs text-slate-500">
                   Dữ liệu chưa có nhãn thật: dùng thanh công cụ phía trên đồ thị để gắn{" "}
                   <span className="font-semibold">ū</span>,{" "}
                   <span className="font-semibold text-emerald-700">Must-Link</span> hoặc{" "}
@@ -923,7 +923,7 @@ export function App() {
           </aside>
 
           {/* CỘT GIỮA: Canvas Tương tác & Thanh Playback */}
-          <section className="flex flex-col space-y-3 lg:col-span-6">
+          <section className="flex min-w-0 flex-col gap-2.5 lg:h-[calc(100vh-72px)]">
             {/* Thanh công cụ thao tác trực tiếp trên Canvas */}
             <div className="rounded-lg border border-slate-200 bg-white p-2.5 shadow-2xs space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -951,13 +951,13 @@ export function App() {
                           setPendingPairStart(null);
                           if (tool.id === "custom_center") setInitMethod("custom");
                         }}
-                        className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium transition ${
+                        className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 py-1.5 text-[13px] font-medium transition ${
                           active
                             ? "border-blue-700 bg-blue-50 text-blue-800"
                             : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                         }`}
                       >
-                        <Icon className="h-3.5 w-3.5" />
+                        <Icon className="h-4 w-4" />
                         {tool.label}
                       </button>
                     );
@@ -965,7 +965,7 @@ export function App() {
                 </div>
 
                 {/* Toggles lớp phủ */}
-                <div className="flex flex-wrap items-center gap-2.5 text-[11px] text-slate-600">
+                <div className="flex flex-wrap items-center gap-3 text-xs text-slate-700">
                   <label className="flex items-center gap-1 cursor-pointer">
                     <input
                       type="checkbox"
@@ -1088,28 +1088,29 @@ export function App() {
             )}
 
             {/* Canvas đồ thị chính */}
-            <div className="flex-1 rounded-lg border border-slate-200 bg-white p-2.5 shadow-2xs">
-              <ScatterCanvas
-                points2d={simulation ? simulation.points_2d : dataset?.points_2d ?? []}
-                trueLabelIndices={dataset?.true_label_indices ?? null}
-                simulation={simulation}
-                currentStep={currentStep}
-                constraints={constraints}
-                toolMode={toolMode}
-                pendingPairStart={pendingPairStart}
-                selectedPoint={selectedPoint}
-                customCenters2d={customCenters2d}
-                showTrajectories={showTrajectories}
-                showContour={showContour}
-                showPairwise={showPairwise}
-                showPointIds={showPointIds}
-                height={445}
-                onPointClick={handlePointClick}
-                onCanvasBlankClick={handleCanvasBlankClick}
-              />
+            <div className="flex min-h-[420px] flex-1 flex-col rounded-lg border border-slate-200 bg-white p-2.5 shadow-2xs">
+              <div className="relative min-h-0 flex-1 overflow-hidden">
+                <ScatterCanvas
+                  points2d={simulation ? simulation.points_2d : dataset?.points_2d ?? []}
+                  trueLabelIndices={dataset?.true_label_indices ?? null}
+                  simulation={simulation}
+                  currentStep={currentStep}
+                  constraints={constraints}
+                  toolMode={toolMode}
+                  pendingPairStart={pendingPairStart}
+                  selectedPoint={selectedPoint}
+                  customCenters2d={customCenters2d}
+                  showTrajectories={showTrajectories}
+                  showContour={showContour}
+                  showPairwise={showPairwise}
+                  showPointIds={showPointIds}
+                  onPointClick={handlePointClick}
+                  onCanvasBlankClick={handleCanvasBlankClick}
+                />
+              </div>
 
               {/* Chú giải trực quan */}
-              <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-slate-100 pt-2 text-[11px] text-slate-600">
+              <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-slate-100 pt-2 text-xs text-slate-600">
                 <span className="inline-flex items-center gap-1.5">
                   <span className="inline-block h-2.5 w-2.5 rotate-45 border border-slate-800 bg-blue-600" />
                   Tâm cụm V(t)
@@ -1229,7 +1230,7 @@ export function App() {
                 <select
                   value={playSpeedMs}
                   onChange={(e) => setPlaySpeedMs(Number(e.target.value))}
-                  className="rounded border border-slate-200 bg-white px-2 py-1 text-[11px] text-slate-700"
+                  className="rounded border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-700"
                 >
                   <option value={650}>Chậm (0.65s)</option>
                   <option value={320}>Vừa (0.32s)</option>
@@ -1238,7 +1239,7 @@ export function App() {
               </div>
 
               {activeSnap ? (
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2 text-xs font-mono-num text-slate-600">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[13px] font-mono-num text-slate-700">
                   <span>
                     Vòng lặp:{" "}
                     <strong className="text-slate-900">
@@ -1273,10 +1274,10 @@ export function App() {
           </section>
 
           {/* CỘT PHẢI: Hội tụ, Chỉ số Hiệu năng & Point Inspector */}
-          <aside className="space-y-3 lg:col-span-3">
+          <aside className="space-y-2.5 lg:max-h-[calc(100vh-76px)] lg:overflow-y-auto lg:pl-0.5">
             {/* Đồ thị hội tụ J(U, V) */}
             <section className="rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs">
-              <h2 className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-700">
+              <h2 className="mb-2 text-[13px] font-bold uppercase tracking-wide text-slate-800">
                 Đường cong hội tụ J(U, V)
               </h2>
               {simulation ? (
@@ -1303,11 +1304,11 @@ export function App() {
             {/* Bảng chỉ số hiệu năng */}
             <section className="rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs space-y-2.5">
               <div className="flex items-center justify-between">
-                <h2 className="text-xs font-bold uppercase tracking-wide text-slate-700">
-                  Đo hiệu năng (Vendramin 2010)
+                <h2 className="text-[13px] font-bold uppercase tracking-wide text-slate-800">
+                  Chỉ số đánh giá hiệu năng
                 </h2>
                 {simulation?.effective_M1 && (
-                  <span className="rounded bg-cyan-50 px-1.5 py-0.5 font-mono-num text-[10.5px] font-semibold text-cyan-800">
+                  <span className="rounded bg-cyan-50 px-2 py-0.5 font-mono-num text-xs font-semibold text-cyan-800">
                     M&#39; = {simulation.effective_M1}
                   </span>
                 )}
@@ -1315,7 +1316,7 @@ export function App() {
 
               {activeSnap ? (
                 <>
-                  <div className="grid grid-cols-2 gap-1.5 text-xs">
+                  <div className="grid grid-cols-2 gap-2 text-[13px]">
                     {[
                       { key: "SSWC", label: "SSWC ↑", val: activeSnap.internal_metrics.SSWC },
                       { key: "ASSWC", label: "ASSWC ↑", val: activeSnap.internal_metrics.ASSWC },
@@ -1328,12 +1329,12 @@ export function App() {
                     ].map((m) => (
                       <div
                         key={m.key}
-                        className="flex items-center justify-between rounded border border-slate-100 bg-slate-50 px-2 py-1"
+                        className="flex items-center justify-between rounded border border-slate-100 bg-slate-50 px-2.5 py-1.5"
                       >
-                        <span className="text-[11px] font-medium text-slate-600">
+                        <span className="text-xs font-medium text-slate-600">
                           {m.label}
                         </span>
-                        <span className="font-mono-num font-semibold text-slate-900">
+                        <span className="font-mono-num text-sm font-semibold text-slate-900">
                           {m.val !== undefined
                             ? m.key === "VRC" || m.key === "PBM"
                               ? m.val.toFixed(2)
@@ -1346,10 +1347,10 @@ export function App() {
 
                   {Object.keys(activeSnap.external_metrics).length > 0 && (
                     <div className="border-t border-slate-100 pt-2">
-                      <div className="mb-1.5 text-[11px] font-semibold text-slate-500">
+                      <div className="mb-1.5 text-xs font-semibold text-slate-600">
                         Đánh giá ngoại bộ (so với nhãn thật):
                       </div>
-                      <div className="grid grid-cols-2 gap-1.5 text-xs">
+                      <div className="grid grid-cols-2 gap-2 text-[13px]">
                         {[
                           { key: "ARI", label: "ARI ↑", val: activeSnap.external_metrics.ARI },
                           {
@@ -1366,12 +1367,12 @@ export function App() {
                         ].map((m) => (
                           <div
                             key={m.key}
-                            className="flex items-center justify-between rounded border border-blue-100 bg-blue-50/40 px-2 py-1"
+                            className="flex items-center justify-between rounded border border-blue-100 bg-blue-50/40 px-2.5 py-1.5"
                           >
-                            <span className="text-[11px] font-medium text-blue-900">
+                            <span className="text-xs font-medium text-blue-900">
                               {m.label}
                             </span>
-                            <span className="font-mono-num font-bold text-blue-800">
+                            <span className="font-mono-num text-sm font-bold text-blue-800">
                               {m.val !== undefined
                                 ? m.key === "Accuracy"
                                   ? `${(m.val * 100).toFixed(1)}%`
@@ -1385,7 +1386,7 @@ export function App() {
                   )}
                 </>
               ) : (
-                <div className="text-xs text-slate-400 py-2">
+                <div className="text-[13px] text-slate-400 py-2">
                   Chạy mô phỏng để xem các chỉ số chất lượng phân cụm.
                 </div>
               )}
@@ -1393,7 +1394,7 @@ export function App() {
 
             {/* Inspector / Danh sách ràng buộc / Tâm cụm */}
             <section className="rounded-lg border border-slate-200 bg-white shadow-2xs overflow-hidden">
-              <div className="grid grid-cols-3 border-b border-slate-200 bg-slate-50 text-[11px] font-semibold">
+              <div className="grid grid-cols-3 border-b border-slate-200 bg-slate-50 text-xs font-semibold">
                 {[
                   { id: "point", label: "Soi điểm" },
                   {
@@ -1421,7 +1422,7 @@ export function App() {
                 ))}
               </div>
 
-              <div className="max-h-80 overflow-y-auto p-3 text-xs">
+              <div className="max-h-80 overflow-y-auto p-3 text-[13px]">
                 {inspectorTab === "point" && (
                   <>
                     {selectedPoint !== null && dataset?.points_raw[selectedPoint] ? (
@@ -1431,13 +1432,13 @@ export function App() {
                             Điểm #{selectedPoint + 1}
                           </span>
                           {dataset.true_labels?.[selectedPoint] && (
-                            <span className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+                            <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
                               Nhãn thật: {dataset.true_labels[selectedPoint]}
                             </span>
                           )}
                         </div>
 
-                        <div className="rounded bg-slate-50 p-2 font-mono-num text-[11px] text-slate-700">
+                        <div className="rounded bg-slate-50 p-2 font-mono-num text-xs text-slate-700">
                           Tọa độ:{" "}
                           {dataset.points_raw[selectedPoint]
                             .slice(0, 4)
@@ -1447,7 +1448,7 @@ export function App() {
                         </div>
 
                         {simulation?.fuzzification_weights && (
-                          <div className="font-mono-num text-[11px] text-slate-600">
+                          <div className="font-mono-num text-xs text-slate-600">
                             Hệ số mờ riêng m_i ={" "}
                             <strong>
                               {simulation.fuzzification_weights[selectedPoint]?.toFixed(3)}
@@ -1457,16 +1458,16 @@ export function App() {
 
                         {activeSnap && activeSnap.membership[selectedPoint] && (
                           <div className="space-y-1.5">
-                            <div className="text-[11px] font-semibold text-slate-600">
+                            <div className="text-xs font-semibold text-slate-600">
                               Độ thuộc tại vòng {activeSnap.iteration}:
                             </div>
                             {activeSnap.membership[selectedPoint].map((uVal, cIdx) => (
                               <div key={cIdx} className="space-y-0.5">
-                                <div className="flex justify-between font-mono-num text-[11px]">
+                                <div className="flex justify-between font-mono-num text-xs">
                                   <span>Cụm {cIdx + 1}</span>
                                   <span className="font-semibold">{uVal.toFixed(4)}</span>
                                 </div>
-                                <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                                <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
                                   <div
                                     className="h-full rounded-full transition-all"
                                     style={{
@@ -1482,7 +1483,7 @@ export function App() {
 
                         {/* Sửa nhanh u_bar của điểm đang soi */}
                         <div className="border-t border-slate-100 pt-2 space-y-1.5">
-                          <div className="text-[11px] font-semibold text-amber-800">
+                          <div className="text-xs font-semibold text-amber-800">
                             Ràng buộc độ thuộc điểm #{selectedPoint + 1}:
                           </div>
                           <div className="flex items-center gap-2">
@@ -1497,7 +1498,7 @@ export function App() {
                                   selectedPointUBar?.value ?? brushUBar
                                 );
                               }}
-                              className="rounded border border-slate-300 bg-white px-2 py-1 text-[11px]"
+                              className="rounded border border-slate-300 bg-white px-2 py-1 text-xs"
                             >
                               {Array.from({ length: nClusters }, (_, c) => (
                                 <option key={c} value={c}>
@@ -1518,7 +1519,7 @@ export function App() {
                                   Math.max(0, Math.min(1, Number(e.target.value)))
                                 )
                               }
-                              className="w-16 rounded border border-slate-300 px-2 py-1 font-mono-num text-[11px]"
+                              className="w-16 rounded border border-slate-300 px-2 py-1 font-mono-num text-xs"
                             />
                             {selectedPointUBar && (
                               <button

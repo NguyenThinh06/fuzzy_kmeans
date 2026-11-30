@@ -46,11 +46,11 @@ ALGORITHM_META = [
         "uses_u_bar": False,
         "uses_monitored": False,
         "uses_pairwise": False,
-        "description": "Mỗi điểm có hệ số mờ m_i riêng trong [mL, mU] theo mật độ láng giềng (Khang et al., 2020).",
+        "description": "Mỗi điểm có hệ số mờ m_i riêng trong [mL, mU] theo mật độ láng giềng.",
     },
     {
         "id": "sSFCM",
-        "name": "sSFCM (m > 1 — Yasunori 2009)",
+        "name": "sSFCM (m > 1)",
         "group": "Ràng buộc độ thuộc ū",
         "uses_u_bar": True,
         "uses_monitored": False,
@@ -68,7 +68,7 @@ ALGORITHM_META = [
     },
     {
         "id": "eSFCM",
-        "name": "eSFCM (Entropy — Yasunori 2009)",
+        "name": "eSFCM (Entropy)",
         "group": "Ràng buộc độ thuộc ū",
         "uses_u_bar": True,
         "uses_monitored": False,
@@ -82,7 +82,7 @@ ALGORITHM_META = [
         "uses_u_bar": False,
         "uses_monitored": True,
         "uses_pairwise": False,
-        "description": "Dùng hệ số mờ cao M' > M cho các phần tử giám sát để kéo độ thuộc về cụm đúng (Khang et al., 2021).",
+        "description": "Dùng hệ số mờ cao M' > M cho các phần tử giám sát để kéo độ thuộc về cụm đúng.",
     },
     {
         "id": "PC-FCM",
