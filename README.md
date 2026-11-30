@@ -88,5 +88,3 @@ npm test
 - `backend/app/core/algorithms/ss_fcm.py`: sSFCM, bao gồm chế độ FCM khi không có ràng buộc.
 - `backend/app/core/evaluation.py`: chỉ số đánh giá.
 - `frontend/src/App.tsx`: màn hình mô phỏng.
-- [Học thuật toán](HOC_THUAT_TOAN.md): công thức, ví dụ và bài tập.
-- Hai PDF trong project cung cấp nền tảng Yasunori (2009) về sSFCM và Vendramin (2010) về chỉ số đánh giá.
