@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, type Dispatch, type SetStateAction } from "react";
 import { Download } from "lucide-react";
 import type { ConstraintState, DatasetData, SimulationResponse } from "../types";
 import { getClusterColor } from "../types";
@@ -12,13 +12,20 @@ interface Props {
   constraints: ConstraintState;
   selectedPoint: number | null;
   onSelectPoint: (point: number) => void;
+  onViewPoint: () => void;
+  view: ResultsView;
+  onViewChange: Dispatch<SetStateAction<ResultsView>>;
 }
 
-export function ResultsTable({ dataset, simulation, currentStep, constraints, selectedPoint, onSelectPoint }: Props) {
-  const [followPlayback, setFollowPlayback] = useState(false);
-  const [cluster, setCluster] = useState("all");
-  const [onlyConstrained, setOnlyConstrained] = useState(false);
-  const [page, setPage] = useState(0);
+export interface ResultsView { followPlayback: boolean; cluster: string; onlyConstrained: boolean; page: number; }
+export const DEFAULT_RESULTS_VIEW: ResultsView = { followPlayback: false, cluster: "all", onlyConstrained: false, page: 0 };
+
+export function ResultsTable({ dataset, simulation, currentStep, constraints, selectedPoint, onSelectPoint, onViewPoint, view, onViewChange }: Props) {
+  const { followPlayback, cluster, onlyConstrained, page } = view;
+  const setFollowPlayback = (value: boolean) => onViewChange((v) => ({ ...v, followPlayback: value }));
+  const setCluster = (value: string) => onViewChange((v) => ({ ...v, cluster: value }));
+  const setOnlyConstrained = (value: boolean) => onViewChange((v) => ({ ...v, onlyConstrained: value }));
+  const setPage = (value: number) => onViewChange((v) => ({ ...v, page: value }));
   const snapshots = simulation?.snapshots ?? [];
   const snapshot = snapshots[followPlayback ? currentStep : snapshots.length - 1];
   const k = snapshot?.centers_raw.length ?? 0;
@@ -55,7 +62,10 @@ export function ResultsTable({ dataset, simulation, currentStep, constraints, se
             {snapshot ? `${simulation?.algorithm} · Vòng ${snapshot.iteration}${followPlayback ? " đang xem" : " cuối cùng"}. Chọn ID để soi điểm trên đồ thị.` : "Dữ liệu gốc đang tải sẵn. Chạy mô phỏng để xem cụm và độ thuộc U."}
           </p>
         </div>
-        <button type="button" className="data-button" disabled={!snapshot} onClick={exportResults}><Download size={14} /> Tải kết quả CSV</button>
+        <div className="flex flex-wrap gap-2"><button type="button" className="data-button" disabled={selectedPoint === null} onClick={onViewPoint}>Xem trên đồ thị</button><button type="button" className="data-button" onClick={() => downloadCsv(`${dataset.dataset_id}-du-lieu.csv`, toCsv([
+          [...dataset.feature_names, ...(dataset.true_labels ? ["true_label"] : [])],
+          ...dataset.points_raw.map((row, i) => [...row, ...(dataset.true_labels ? [dataset.true_labels[i]] : [])]),
+        ]))}><Download size={14} />Tải dữ liệu CSV</button><button type="button" className="data-button" disabled={!snapshot} onClick={exportResults}><Download size={14} /> Tải kết quả CSV</button></div>
       </div>
       <div className="flex flex-wrap items-center gap-4 border-t border-slate-100 px-4 py-3 text-xs">
         <label className="flex items-center gap-2">Cụm
@@ -68,7 +78,7 @@ export function ResultsTable({ dataset, simulation, currentStep, constraints, se
         <label className="flex items-center gap-2"><input type="checkbox" checked={followPlayback} disabled={!snapshot} onChange={(e) => setFollowPlayback(e.target.checked)} />Theo vòng lặp đang xem</label>
         <span className="text-slate-600">CSV chứa toàn bộ {rows.length} điểm theo bộ lọc.</span>
       </div>
-      <div className="max-h-[520px] overflow-auto" tabIndex={0} role="region" aria-label="Bảng dữ liệu và kết quả phân cụm">
+      <div className="data-table-region max-h-[520px] overflow-auto" tabIndex={0} role="region" aria-label="Bảng dữ liệu và kết quả phân cụm">
         <table className="data-table">
           <thead><tr><th scope="col" className="sticky left-0 z-20">ID điểm</th>
             {dataset.feature_names.map((name, i) => <th scope="col" key={i}>{name}</th>)}

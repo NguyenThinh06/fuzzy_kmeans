@@ -17,7 +17,7 @@ async function requestJson<T>(url: string, options?: RequestInit): Promise<T> {
     let detail = `Lỗi máy chủ (${res.status})`;
     try {
       const body = await res.json();
-      if (body?.detail) detail = String(body.detail);
+      if (body?.detail) detail = Array.isArray(body.detail) ? body.detail.map((issue: { msg: string }) => issue.msg).join("; ") : String(body.detail);
     } catch {
       // keep fallback detail
     }
@@ -41,13 +41,34 @@ export function fetchDataset(datasetId: string, seed = 42): Promise<DatasetData>
   return requestJson(`/api/datasets/${encodeURIComponent(datasetId)}?seed=${seed}`);
 }
 
-export function parseCsvDataset(payload: {
+export interface CsvOptions {
   csv_text: string;
   label_column: number | null;
   redundant_columns: number[];
   has_header: boolean;
   name: string;
-}): Promise<DatasetData> {
+  delimiter?: string;
+}
+
+export interface CsvPreview {
+  headers: string[];
+  rows: string[][];
+  n_rows: number;
+  n_features: number;
+  delimiter: string;
+  issues: { row: number; column: number; message: string }[];
+  valid: boolean;
+}
+
+export function previewCsv(payload: CsvOptions & { page: number; page_size: number }, signal?: AbortSignal): Promise<CsvPreview> {
+  return requestJson("/api/datasets/preview-csv", { method: "POST", body: JSON.stringify(payload), signal });
+}
+
+export function validateDataset(payload: { points: number[][]; true_labels: string[] | null; feature_names: string[]; name: string }): Promise<DatasetData> {
+  return requestJson("/api/datasets/validate", { method: "POST", body: JSON.stringify(payload) });
+}
+
+export function parseCsvDataset(payload: CsvOptions): Promise<DatasetData> {
   return requestJson("/api/datasets/parse-csv", {
     method: "POST",
     body: JSON.stringify(payload),

@@ -8,7 +8,7 @@ interface TheoryDrawerProps {
 
 const METRICS = [
   ["SSWC / ASSWC", "Càng cao", "Đánh giá độ gắn kết và tách biệt dựa trên khoảng cách đến tâm đại diện."],
-  ["SWC / ASWC", "Càng cao", "Đánh giá silhouette theo khoảng cách giữa các điểm; tính đầy đủ ở vòng cuối."],
+  ["SWC / ASWC", "Càng cao", "Đánh giá silhouette theo khoảng cách giữa các điểm; tính đầy đủ ở vòng cuối với tối đa 800 điểm. Dữ liệu lớn hơn chỉ hiển thị SSWC/ASSWC giản lược."],
   ["PBM / VRC", "Càng cao", "Đánh giá sự tập trung trong cụm và phân tách giữa các cụm."],
   ["DBI", "Càng thấp", "Tỷ lệ độ phân tán trong cụm so với khoảng cách giữa các cụm."],
   ["ARI / Jaccard / RI", "Càng cao", "So sánh nhãn phân cụm với nhãn thật nếu dữ liệu có nhãn."],

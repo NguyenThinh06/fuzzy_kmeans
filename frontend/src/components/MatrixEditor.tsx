@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Download, Upload } from "lucide-react";
 import type { ConstraintState, DatasetData } from "../types";
 import { downloadCsv, emptyMatrix, entriesToMatrix, matrixCsv, matrixToEntries, parseDelimited, parseMatrixCsv } from "../matrix";
@@ -9,35 +9,38 @@ interface Props {
   nClusters: number;
   constraints: ConstraintState;
   onApply: (constraints: ConstraintState) => void;
-  onDirtyChange: (dirty: boolean) => void;
+  draft: string[][] | null;
+  onDraftChange: (draft: string[][] | null) => void;
+  page: number;
+  onPageChange: (page: number) => void;
 }
 
-export function MatrixEditor({ dataset, nClusters: k, constraints, onApply, onDirtyChange }: Props) {
+export function MatrixEditor({ dataset, nClusters: k, constraints, onApply, draft: savedDraft, onDraftChange, page: savedPage, onPageChange: setPage }: Props) {
   const n = dataset.points_raw.length;
-  const [draft, setDraft] = useState(() => entriesToMatrix(constraints.u_bar_entries, n, k));
-  const [dirty, setDirty] = useState(false);
-  const [page, setPage] = useState(0);
+  const applied = useMemo(() => entriesToMatrix(constraints.u_bar_entries, n, k), [constraints, n, k]);
+  const draft = savedDraft ?? applied;
+  const dirty = savedDraft !== null;
   const [notice, setNotice] = useState("");
   const [importError, setImportError] = useState("");
   const [reading, setReading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const pageSize = 20;
+  const page = Math.min(savedPage, Math.max(0, Math.ceil(n / pageSize) - 1));
 
-  useEffect(() => {
-    setDraft(entriesToMatrix(constraints.u_bar_entries, n, k));
-    setDirty(false);
-    onDirtyChange(false);
-    setImportError("");
-    setNotice("");
-  }, [dataset, constraints, n, k, onDirtyChange]);
-
+  const rowCache = useRef<{ row: string[]; entries: ConstraintState["u_bar_entries"]; error: string }[]>([]);
   const validation = useMemo(() => {
-    try { return { entries: matrixToEntries(draft, n, k), error: "" }; }
-    catch (error) { return { entries: [], error: (error as Error).message }; }
+    // Unchanged row arrays reuse their validation; typing validates just the edited row.
+    const cache = draft.map((row, i) => {
+      if (rowCache.current[i]?.row === row) return rowCache.current[i];
+      try { return { row, entries: matrixToEntries([row], 1, k).map((entry) => ({ ...entry, point_index: i })), error: "" }; }
+      catch (error) { return { row, entries: [], error: (error as Error).message.replace("Điểm #1", `Điểm #${i + 1}`) }; }
+    });
+    rowCache.current = cache;
+    return { entries: cache.flatMap((row) => row.entries), error: cache.find((row) => row.error)?.error ?? "" };
   }, [draft, n, k]);
 
   const changeDraft = (next: string[][], message = "") => {
-    setDraft(next); setDirty(true); onDirtyChange(true);
+    onDraftChange(next);
     setImportError(""); setNotice(message);
   };
 
@@ -62,7 +65,7 @@ export function MatrixEditor({ dataset, nClusters: k, constraints, onApply, onDi
       <div className="space-y-3 p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 id="matrix-heading" className="text-base font-bold text-slate-900">Ma trận bán giám sát Ū</h2>
+            <h3 id="matrix-heading" className="text-sm font-semibold text-slate-900">Sàn độ thuộc theo từng điểm</h3>
             <p className="mt-1 text-xs leading-relaxed text-slate-600">{n} điểm × {k} cụm. Mỗi ô là độ thuộc tối thiểu từ 0 đến 1; tổng hàng ≤ 1. Hàng toàn 0 là không ràng buộc.</p>
           </div>
           <span className="text-xs font-medium text-blue-800">{dirty ? "Bản nháp chưa áp dụng" : `${constraints.u_bar_entries.length} ô ràng buộc đang áp dụng`}</span>
@@ -82,7 +85,7 @@ export function MatrixEditor({ dataset, nClusters: k, constraints, onApply, onDi
         {(importError || validation.error) && <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-800">{importError || validation.error}</p>}
         {(notice || reading) && <p role="status" className="text-sm text-blue-800">{reading ? "Đang đọc file…" : notice}</p>}
       </div>
-      <div className="max-h-[480px] overflow-auto" tabIndex={0} role="region" aria-label="Bảng nhập ma trận bán giám sát">
+      <div className="data-table-region max-h-[480px] overflow-auto" tabIndex={0} role="region" aria-label="Bảng nhập ma trận bán giám sát">
         <table className="data-table">
           <thead><tr><th scope="col" className="sticky left-0 z-20">ID điểm</th>{Array.from({ length: k }, (_, c) => <th scope="col" key={c}>Ū · Cụm {c + 1}</th>)}<th scope="col">Tổng hàng</th></tr></thead>
           <tbody>
@@ -115,11 +118,11 @@ export function MatrixEditor({ dataset, nClusters: k, constraints, onApply, onDi
         </table>
       </div>
       <Pagination page={page} count={n} pageSize={pageSize} onChange={setPage} />
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 p-4">
+      <div className="dialog-actions flex flex-wrap items-center justify-between gap-3">
         <span className="text-xs text-slate-600">{new Set(validation.entries.map((e) => e.point_index)).size} điểm có ràng buộc trong bản nháp.</span>
         <div className="flex gap-2">
           <button type="button" className="data-button" disabled={!dirty || reading} onClick={() => {
-            setDraft(entriesToMatrix(constraints.u_bar_entries, n, k)); setDirty(false); onDirtyChange(false); setImportError(""); setNotice("Đã bỏ các chỉnh sửa chưa áp dụng.");
+            onDraftChange(null); setImportError(""); setNotice("Đã bỏ các chỉnh sửa chưa áp dụng.");
           }}>Hủy chỉnh sửa</button>
           <button type="button" className="rounded-md bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50" disabled={!!validation.error || !!importError || !dirty || !n || reading} onClick={() => {
             onApply({ u_bar_entries: validation.entries });

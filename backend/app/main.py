@@ -23,9 +23,11 @@ from .core.engine import (
     prepare_projection,
     serialize_simulation_result,
 )
+from .core.imports import inspect_table, validate_points
 from .schemas import (
     AutoConstraintsRequest,
     CsvParseRequest,
+    CsvPreviewRequest,
     CustomDatasetPayload,
     SimulateRequest,
 )
@@ -49,11 +51,10 @@ def _resolve_dataset(
     dataset_id: str, custom_dataset: Optional[CustomDatasetPayload], seed: int = 42
 ) -> DatasetBundle:
     if custom_dataset is not None:
-        X = np.asarray(custom_dataset.points, dtype=float)
-        if X.ndim != 2 or X.shape[0] < 2 or X.shape[1] < 1:
-            raise HTTPException(
-                status_code=400, detail="Dữ liệu tùy chỉnh phải có ít nhất 2 điểm."
-            )
+        try:
+            X = validate_points(custom_dataset.points, custom_dataset.true_labels, custom_dataset.feature_names)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
         labels = custom_dataset.true_labels
         label_idx = None
         sug_k = 2
@@ -129,6 +130,10 @@ def get_dataset(dataset_id: str, seed: int = 42) -> dict[str, Any]:
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
+    return serialize_dataset(bundle)
+
+
+def serialize_dataset(bundle: DatasetBundle) -> dict[str, Any]:
     return {
         "dataset_id": bundle.dataset_id,
         "name": bundle.name,
@@ -138,7 +143,7 @@ def get_dataset(dataset_id: str, seed: int = 42) -> dict[str, Any]:
         "suggested_k": bundle.suggested_k,
         "is_2d_native": bundle.is_2d_native,
         "feature_names": bundle.feature_names,
-        "points_raw": np.round(bundle.X_raw, 6).tolist(),
+        "points_raw": bundle.X_raw.tolist(),
         "points_2d": np.round(bundle.X_display_2d, 6).tolist(),
         "true_labels": bundle.true_labels,
         "true_label_indices": (
@@ -159,28 +164,27 @@ def parse_csv_endpoint(req: CsvParseRequest) -> dict[str, Any]:
             redundant_columns=req.redundant_columns,
             has_header=req.has_header,
             name=req.name,
+            delimiter=req.delimiter,
         )
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"Không thể đọc CSV: {exc}") from exc
 
-    return {
-        "dataset_id": bundle.dataset_id,
-        "name": bundle.name,
-        "description": bundle.description,
-        "n_samples": int(bundle.X_raw.shape[0]),
-        "n_features": int(bundle.X_raw.shape[1]),
-        "suggested_k": bundle.suggested_k,
-        "is_2d_native": bundle.is_2d_native,
-        "feature_names": bundle.feature_names,
-        "points_raw": np.round(bundle.X_raw, 6).tolist(),
-        "points_2d": np.round(bundle.X_display_2d, 6).tolist(),
-        "true_labels": bundle.true_labels,
-        "true_label_indices": (
-            bundle.true_label_indices.tolist()
-            if bundle.true_label_indices is not None
-            else None
-        ),
-    }
+    return serialize_dataset(bundle)
+
+
+@app.post("/api/datasets/preview-csv")
+def preview_csv_endpoint(req: CsvPreviewRequest) -> dict[str, Any]:
+    try:
+        headers, rows, delimiter, features, issues = inspect_table(req.csv_text, req.label_column, req.redundant_columns, req.has_header, req.delimiter)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    start = req.page * req.page_size
+    return {"headers": headers, "rows": rows[start:start + req.page_size], "n_rows": len(rows), "n_features": len(features), "delimiter": delimiter, "issues": issues, "valid": not issues}
+
+
+@app.post("/api/datasets/validate")
+def validate_dataset_endpoint(req: CustomDatasetPayload) -> dict[str, Any]:
+    return serialize_dataset(_resolve_dataset("custom", req))
 
 
 @app.post("/api/constraints/auto")
@@ -205,6 +209,10 @@ def auto_constraints_endpoint(req: AutoConstraintsRequest) -> dict[str, Any]:
 @app.post("/api/simulate")
 def simulate_endpoint(req: SimulateRequest) -> dict[str, Any]:
     bundle = _resolve_dataset(req.dataset_id, req.custom_dataset, seed=req.seed)
+    if req.n_clusters > len(bundle.X_raw):
+        raise HTTPException(status_code=400, detail="Số cụm không được lớn hơn số điểm dữ liệu.")
+    if len(bundle.X_raw) * req.n_clusters * req.params.max_iter > 2_000_000:
+        raise HTTPException(status_code=400, detail="Lịch sử mô phỏng vượt giới hạn 2 triệu ô độ thuộc. Giảm số điểm, số cụm hoặc số vòng lặp tối đa.")
     X_work, X_disp, scaler, pca = prepare_projection(bundle, req.scale_mode)
 
     try:
@@ -231,6 +239,8 @@ def simulate_endpoint(req: SimulateRequest) -> dict[str, Any]:
             true_labels_idx=bundle.true_label_indices,
             record_metrics_each_step=True,
         )
+    except (FloatingPointError, OverflowError) as exc:
+        raise HTTPException(status_code=400, detail="Giá trị quá lớn để tính toán. Hãy dùng chuẩn hóa Min-Max/Z-Score hoặc giảm biên độ dữ liệu.") from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 

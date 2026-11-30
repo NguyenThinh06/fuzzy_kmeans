@@ -102,6 +102,8 @@ def execute_algorithm(
     else:
         raise ValueError(f"Thuật toán không được hỗ trợ: {algorithm}")
     if result.snapshots:
+        if len(X_work) > 800:
+            result.warnings.append("SWC/ASWC đầy đủ chỉ tính với tối đa 800 điểm. Dữ liệu này hiển thị SSWC/ASSWC giản lược, không thay tên chỉ số.")
         last = result.snapshots[-1]
         last.internal_metrics = evaluate_internal(X_work, last.hard_labels, n_clusters, include_exact_silhouette=True)
         last.external_metrics, _ = evaluate_external(true_labels_idx, last.hard_labels)

@@ -15,6 +15,8 @@ import {
   SkipForward,
   Sparkles,
   Trash2,
+  Save,
+  FolderOpen,
 } from "lucide-react";
 import {
   fetchDataset,
@@ -22,6 +24,7 @@ import {
   fetchMeta,
   generateAutoConstraintsApi,
   runSimulationApi,
+  validateDataset,
 } from "./api";
 import { AlgorithmParamsPanel } from "./components/AlgorithmParamsPanel";
 import { CsvModal } from "./components/CsvModal";
@@ -29,7 +32,10 @@ import { LineChartSvg } from "./components/LineChartSvg";
 import { ScatterCanvas } from "./components/ScatterCanvas";
 import { TheoryDrawer } from "./components/TheoryDrawer";
 import { MatrixEditor } from "./components/MatrixEditor";
-import { ResultsTable } from "./components/ResultsTable";
+import { ResultsTable, DEFAULT_RESULTS_VIEW } from "./components/ResultsTable";
+import { WorkspaceDialog } from "./components/WorkspaceDialog";
+import { DataEditor } from "./components/DataEditor";
+import { downloadSession, parseSession, type DataDraft } from "./workspace";
 import { entriesToMatrix, matrixToEntries } from "./matrix";
 import {
   AlgorithmId,
@@ -71,14 +77,32 @@ export function App() {
   const [params, setParams] = useState<AlgorithmParams>(DEFAULT_PARAMS);
 
   // Ràng buộc
-  const [constraints, setConstraints] = useState<ConstraintState>(EMPTY_CONSTRAINTS);
-  const [matrixDirty, setMatrixDirty] = useState(false);
+  const [constraints, setConstraintsState] = useState<ConstraintState>(EMPTY_CONSTRAINTS);
+  const [matrixDraft, setMatrixDraft] = useState<string[][] | null>(null);
+  const matrixDirty = matrixDraft !== null;
+  const [dataDraft, setDataDraft] = useState<DataDraft | null>(null);
+  const [matrixOpen, setMatrixOpen] = useState(false);
+  const [dataOpen, setDataOpen] = useState(false);
+  const [dataEditing, setDataEditing] = useState(false);
+  const [resultsView, setResultsView] = useState(DEFAULT_RESULTS_VIEW);
+  const [matrixPage, setMatrixPage] = useState(0);
+  const [dataPage, setDataPage] = useState(0);
+  const [closePrompt, setClosePrompt] = useState<"matrix" | "data" | null>(null);
+  const [notice, setNotice] = useState("");
+  const [sessionLoading, setSessionLoading] = useState(false);
+  const sessionInput = useRef<HTMLInputElement>(null);
   const [autoLoading, setAutoLoading] = useState(false);
   const configRevision = useRef(0);
+  const datasetLoadVersion = useRef(0);
   const draftRevision = useRef(0);
-  const handleMatrixDirtyChange = useCallback((dirty: boolean) => {
+  const handleMatrixDraftChange = useCallback((draft: string[][] | null) => {
     draftRevision.current += 1;
-    setMatrixDirty(dirty);
+    setMatrixDraft(draft);
+  }, []);
+  const setConstraints = useCallback((next: ConstraintState) => {
+    setConstraintsState(next);
+    setMatrixDraft(null);
+    draftRevision.current += 1;
   }, []);
   const [brushCluster, setBrushCluster] = useState(0);
   const [brushUBar, setBrushUBar] = useState(0.6);
@@ -159,10 +183,14 @@ export function App() {
   }, [algorithm, constraints, params, nClusters, scaleMode, initMethod, seed, customCenters2d, dataset]);
 
   const loadDatasetById = async (id: string) => {
+    if ((matrixDirty || dataDraft) && !window.confirm("Đổi dữ liệu sẽ xóa các bản nháp và ma trận đang có. Tiếp tục?")) return;
+    const version = ++datasetLoadVersion.current;
+    configRevision.current += 1;
     setErrorMsg(null);
     setIsPlaying(false);
     try {
       const ds = await fetchDataset(id, seed);
+      if (version !== datasetLoadVersion.current) return;
       setDataset(ds);
       setSelectedDatasetId(id);
       setNClusters(ds.suggested_k);
@@ -177,8 +205,10 @@ export function App() {
       setScaleMode(ds.is_2d_native ? "none" : "minmax");
       setShowPointIds(ds.n_samples <= 50);
       setConstraints(EMPTY_CONSTRAINTS);
-      setMatrixDirty(false);
+      setDataDraft(null);
       setSelectedPoint(0);
+      setResultsView(DEFAULT_RESULTS_VIEW);
+      setMatrixPage(0); setDataPage(0);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Không tải được dữ liệu.");
     }
@@ -206,7 +236,7 @@ export function App() {
     setDataset(blank);
     setSelectedDatasetId("custom");
     setConstraints(EMPTY_CONSTRAINTS);
-    setMatrixDirty(false);
+    setDataDraft(null);
     setSimulation(null);
     setCustomCenters2d([]);
     setSelectedPoint(null);
@@ -215,8 +245,8 @@ export function App() {
   };
 
   const handleRunSimulation = async (autoPlay = true) => {
-    if (matrixDirty) {
-      setErrorMsg("Hãy áp dụng ma trận hoặc hủy chỉnh sửa trước khi chạy mô phỏng.");
+    if (matrixDirty || dataDraft) {
+      setErrorMsg("Hãy áp dụng hoặc hủy bản nháp dữ liệu / ma trận trước khi chạy mô phỏng.");
       return;
     }
     if (!dataset || dataset.points_raw.length < nClusters) {
@@ -314,7 +344,7 @@ export function App() {
   };
 
   const handleCanvasBlankClick = (wx: number, wy: number) => {
-    if (toolMode === "add_point" && dataset?.is_2d_native) {
+    if (toolMode === "add_point" && dataset?.is_2d_native && dataset.n_features === 2) {
       const rounded: [number, number] = [
         Number(wx.toFixed(3)),
         Number(wy.toFixed(3)),
@@ -335,11 +365,12 @@ export function App() {
           points_2d: next2d,
         };
       });
+      setDataDraft(null);
       setSimulation(null);
       return;
     }
 
-    if (toolMode === "custom_center" && dataset?.is_2d_native) {
+    if (toolMode === "custom_center" && dataset?.is_2d_native && dataset.n_features === 2) {
       setInitMethod("custom");
       setCustomCenters2d((prev) => {
         const pt = [Number(wx.toFixed(3)), Number(wy.toFixed(3))];
@@ -372,8 +403,54 @@ export function App() {
     (e) => e.point_index === selectedPoint && e.cluster_index === brushCluster
   );
 
+  const openMatrix = () => { setIsPlaying(false); setMatrixOpen(true); };
+  const closeMatrix = () => { if (matrixDirty) setClosePrompt("matrix"); else setMatrixOpen(false); };
+  const closeData = () => { if (dataDraft) setClosePrompt("data"); else setDataOpen(false); };
+
+  const applyImportedDataset = (loaded: DatasetData) => {
+    datasetLoadVersion.current += 1;
+    configRevision.current += 1;
+    setDataset(loaded); setSelectedDatasetId(loaded.dataset_id);
+    setNClusters(Math.min(15, Math.max(2, loaded.suggested_k)));
+    setInitMethod("kmeans++"); setCustomCenters2d([]); setToolMode("inspect");
+    setBrushCluster(0); setSelectedPoint(0); setShowPointIds(loaded.n_samples <= 50);
+    setScaleMode(loaded.is_2d_native ? "none" : "minmax");
+    setConstraints(EMPTY_CONSTRAINTS); setDataDraft(null); setSimulation(null); setCurrentStep(0); setIsPlaying(false);
+    setCsvOpen(false); setDataEditing(false); setDataOpen(true);
+    setResultsView(DEFAULT_RESULTS_VIEW);
+    setMatrixPage(0); setDataPage(0);
+    setNotice("Đã nạp dữ liệu. Kiểm tra bảng và cấu hình rồi chạy mô phỏng.");
+  };
+
+  const saveWorkspace = () => {
+    if (!dataset || dataset.points_raw.length < 2) return;
+    try {
+      downloadSession({ format: "fuzzy-kmeans-session", version: 1, dataset, algorithm, nClusters, scaleMode, initMethod, seed, params, customCenters2d, constraints, matrixDraft, dataDraft, autoSettings: { mode: autoMode, rate: autoRate, confidence: autoConf, mislabel: autoMislabel } });
+      setNotice("Đã tải file phiên, gồm dữ liệu, cấu hình, ma trận và các bản nháp. Giữ file này để mở lại sau.");
+    } catch (error) { setErrorMsg((error as Error).message); }
+  };
+
+  const loadWorkspace = async (file: File) => {
+    if (file.size > 20 * 1024 * 1024) { setErrorMsg("File phiên tối đa 20 MB."); return; }
+    if ((matrixDirty || dataDraft) && !window.confirm("Mở phiên sẽ thay dữ liệu và các bản nháp đang có. Bạn muốn tiếp tục?")) return;
+    setSessionLoading(true); setErrorMsg("");
+    configRevision.current += 1;
+    const revision = configRevision.current;
+    try {
+      const saved = parseSession(await file.text());
+      const restored = await validateDataset({ points: saved.dataset.points_raw, true_labels: saved.dataset.true_labels, feature_names: saved.dataset.feature_names, name: saved.dataset.name });
+      if (revision !== configRevision.current) return;
+      applyImportedDataset(restored);
+      setAlgorithm(saved.algorithm); setNClusters(saved.nClusters); setScaleMode(saved.scaleMode); setInitMethod(saved.initMethod); setSeed(saved.seed); setParams(saved.params);
+      setCustomCenters2d(saved.customCenters2d); setConstraints(saved.constraints); setMatrixDraft(saved.matrixDraft); setDataDraft(saved.dataDraft);
+      if (saved.autoSettings) { setAutoMode(saved.autoSettings.mode); setAutoRate(saved.autoSettings.rate); setAutoConf(saved.autoSettings.confidence); setAutoMislabel(saved.autoSettings.mislabel); }
+      setNotice("Đã mở phiên và khôi phục các bản nháp. Kết quả cần chạy lại để khớp dữ liệu và cấu hình.");
+    } catch (error) { if (revision === configRevision.current) setErrorMsg((error as Error).message); }
+    finally { setSessionLoading(false); }
+  };
+
   return (
-    <div className="flex min-h-screen flex-col bg-[#f5f7fa] text-slate-900">
+    <div className="flex min-h-screen flex-col bg-[#f5f7fa] text-slate-900 lg:h-dvh lg:overflow-hidden">
       {/* Header Navigation */}
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white">
         <div className="flex w-full flex-wrap items-center justify-between gap-3 px-3.5 py-2">
@@ -416,6 +493,10 @@ export function App() {
             </div>
           </div>
 
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className="data-button" disabled={!dataset || dataset.points_raw.length < 2 || sessionLoading} onClick={saveWorkspace}><Save size={15} />Lưu phiên</button>
+            <button type="button" className="data-button" disabled={sessionLoading} onClick={() => sessionInput.current?.click()}><FolderOpen size={15} />{sessionLoading ? "Đang mở phiên…" : "Mở phiên"}</button>
+            <input ref={sessionInput} type="file" accept=".json" aria-label="File phiên làm việc" className="sr-only" onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) void loadWorkspace(file); }} />
           <button
             type="button"
             onClick={() => setTheoryOpen(true)}
@@ -424,13 +505,23 @@ export function App() {
             <BookOpen className="h-4 w-4 text-blue-700" />
             Công thức &amp; Chỉ số
           </button>
+          </div>
         </div>
       </header>
 
+      {notice && <div role="status" className="flex items-start justify-between gap-3 bg-blue-50 px-4 py-2 text-sm text-blue-900"><span>{notice}</span><button type="button" className="underline" onClick={() => setNotice("")}>Ẩn thông báo</button></div>}
+
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-3 py-2">
+        <button type="button" className="data-button" disabled={!dataset} onClick={() => { setDataOpen(true); setIsPlaying(false); }}>Dữ liệu &amp; kết quả</button>
+        {algorithm === "sSFCM" && <button type="button" className="data-button" disabled={!dataset} onClick={openMatrix}>Ma trận bán giám sát Ū{matrixDirty ? " · Bản nháp" : ""}</button>}
+        <button type="button" className="data-button" onClick={() => setCsvOpen(true)}>Nhập dữ liệu CSV</button>
+        {(matrixDirty || dataDraft) && <span className="text-xs text-amber-800">Có bản nháp chưa áp dụng. Mở popup để tiếp tục sửa hoặc lưu phiên.</span>}
+      </div>
+
       {/* Main Content */}
-        <main className="grid w-full flex-1 grid-cols-1 gap-2.5 px-2.5 py-2.5 lg:grid-cols-[312px_minmax(0,1fr)_330px] xl:grid-cols-[328px_minmax(0,1fr)_348px]">
+        <main className="grid w-full flex-1 grid-cols-1 gap-2.5 px-2.5 py-2.5 lg:min-h-0 lg:grid-cols-[312px_minmax(0,1fr)_330px] lg:grid-rows-[minmax(0,1fr)] xl:grid-cols-[328px_minmax(0,1fr)_348px]">
           {/* CỘT TRÁI: Cấu hình Dữ liệu, Thuật toán & Ràng buộc */}
-          <aside className="space-y-2.5 lg:max-h-[calc(100vh-76px)] lg:overflow-y-auto lg:pr-0.5">
+          <aside className="space-y-2.5 lg:min-h-0 lg:overflow-y-auto lg:pr-0.5">
             {/* Khối 1: Dữ liệu & Khởi tạo */}
             <section className="rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs space-y-2.5">
               <div className="flex items-center justify-between gap-1">
@@ -501,7 +592,8 @@ export function App() {
                       if ((constraints.u_bar_entries.length || matrixDirty) && !window.confirm("Đổi số cụm sẽ xóa ma trận bán giám sát và bản nháp hiện tại. Bạn muốn tiếp tục?")) return;
                       setNClusters(nextK);
                       setConstraints(EMPTY_CONSTRAINTS);
-                      setMatrixDirty(false);
+                      setMatrixDraft(null);
+                      setResultsView(DEFAULT_RESULTS_VIEW);
                       setCustomCenters2d([]);
                       setSimulation(null);
                       setIsPlaying(false);
@@ -547,7 +639,9 @@ export function App() {
                   <input
                     type="number"
                     value={seed}
-                    onChange={(e) => setSeed(Number(e.target.value))}
+                    min={0}
+                    max={4294967295}
+                    onChange={(e) => setSeed(Math.max(0, Math.min(4294967295, Math.floor(Number(e.target.value)))))}
                     className="w-full rounded border border-slate-300 px-2 py-1.5 font-mono-num"
                   />
                 </div>
@@ -602,7 +696,8 @@ export function App() {
                   setIsPlaying(false);
                   setCurrentStep(0);
                   setToolMode("inspect");
-                  setMatrixDirty(false);
+                  setMatrixDraft(null);
+                  setResultsView(DEFAULT_RESULTS_VIEW);
                   setInspectorTab("point");
                   if (event.target.value === "KMeans") setConstraints(EMPTY_CONSTRAINTS);
                 }}
@@ -633,14 +728,14 @@ export function App() {
 
               <button
                 type="button"
-                disabled={simLoading || autoLoading || !dataset || matrixDirty}
+                disabled={simLoading || autoLoading || sessionLoading || !dataset || matrixDirty || !!dataDraft}
                 onClick={() => handleRunSimulation(true)}
                 className="flex w-full items-center justify-center gap-2 rounded-md bg-blue-700 px-4 py-2.5 text-[13px] font-semibold text-white shadow-xs hover:bg-blue-800 disabled:opacity-50"
               >
                 <Play className="h-4 w-4" />
                 {simLoading ? "Đang tính toán..." : "Chạy mô phỏng từng bước"}
               </button>
-              {matrixDirty && <p role="status" className="text-xs text-amber-800">Ma trận có bản nháp. Áp dụng hoặc hủy chỉnh sửa trước khi chạy.</p>}
+              {(matrixDirty || dataDraft) && <p role="status" className="text-xs text-amber-800">Có bản nháp dữ liệu hoặc ma trận. Áp dụng hoặc hủy chỉnh sửa trước khi chạy.</p>}
             </section>
 
             {/* Thiết lập sàn độ thuộc cho sSFCM */}
@@ -665,7 +760,7 @@ export function App() {
 
               {dataset?.true_label_indices ? (
                 <div className="space-y-2.5 text-[13px]">
-                  <p className="text-xs text-slate-600">Dùng nhãn thật để tạo ràng buộc thử nghiệm. Các giá trị sẽ xuất hiện trong ma trận Ū bên dưới.</p>
+                  <p className="text-xs text-slate-600">Dùng nhãn thật để tạo ràng buộc thử nghiệm. Mở Ma trận bán giám sát Ū để xem và chỉnh sửa các giá trị.</p>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
                       <label className="mb-1 block text-xs font-medium text-slate-600">
@@ -738,13 +833,13 @@ export function App() {
                   <span className="font-semibold">sàn độ thuộc ū</span> bằng tay.
                 </p>
               )}
-              <a href="#supervision-matrix" className="data-button w-full">Nhập / import ma trận bán giám sát Ū</a>
+              <button type="button" className="data-button w-full" disabled={!dataset} onClick={openMatrix}>Nhập / import ma trận bán giám sát Ū</button>
             </section>
             )}
           </aside>
 
           {/* CỘT GIỮA: Canvas Tương tác & Thanh Playback */}
-          <section className="flex min-w-0 flex-col gap-2.5 lg:h-[calc(100vh-72px)]">
+          <section className="flex min-w-0 flex-col gap-2.5 lg:min-h-0">
             {/* Thanh công cụ thao tác trực tiếp trên Canvas */}
             <div className="rounded-lg border border-slate-200 bg-white p-2.5 shadow-2xs space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -752,7 +847,7 @@ export function App() {
                   {[
                     { id: "inspect", label: "Soi điểm", icon: MousePointer },
                     ...(algorithm === "sSFCM" ? [{ id: "u_bar", label: "Gán sàn ū", icon: Crosshair }] : []),
-                    ...(dataset?.is_2d_native
+                    ...(dataset?.is_2d_native && dataset.n_features === 2
                       ? [
                           { id: "add_point", label: "+ Điểm 2D", icon: PlusCircle },
                           { id: "custom_center", label: "+ Tâm V₀", icon: Crosshair },
@@ -866,7 +961,7 @@ export function App() {
 
             {/* Lỗi hoặc Cảnh báo thuật toán */}
             {errorMsg && (
-              <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+              <div role="alert" className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
                 {errorMsg}
               </div>
             )}
@@ -883,7 +978,7 @@ export function App() {
             )}
 
             {/* Canvas đồ thị chính */}
-            <div className="flex min-h-[420px] flex-1 flex-col rounded-lg border border-slate-200 bg-white p-2.5 shadow-2xs">
+            <div className="flex min-h-[420px] flex-1 flex-col rounded-lg border border-slate-200 bg-white p-2.5 shadow-2xs lg:min-h-[260px]">
               <div className="relative min-h-0 flex-1 overflow-hidden">
                 <ScatterCanvas
                   points2d={simulation ? simulation.points_2d : dataset?.points_2d ?? []}
@@ -1057,7 +1152,7 @@ export function App() {
           </section>
 
           {/* CỘT PHẢI: Hội tụ, Chỉ số Hiệu năng & Point Inspector */}
-          <aside className="space-y-2.5 lg:max-h-[calc(100vh-76px)] lg:overflow-y-auto lg:pl-0.5">
+          <aside className="space-y-2.5 lg:min-h-0 lg:overflow-y-auto lg:pl-0.5">
             {/* Đồ thị hội tụ J(U, V) */}
             <section className="rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs">
               <h2 className="mb-2 text-[13px] font-bold uppercase tracking-wide text-slate-800">
@@ -1103,6 +1198,9 @@ export function App() {
                       { key: "DBI", label: "DBI ↓", val: activeSnap.internal_metrics.DBI },
                       ...(activeSnap.internal_metrics.SWC !== undefined
                         ? [{ key: "SWC", label: "SWC ↑", val: activeSnap.internal_metrics.SWC }]
+                        : []),
+                      ...(activeSnap.internal_metrics.ASWC !== undefined
+                        ? [{ key: "ASWC", label: "ASWC ↑", val: activeSnap.internal_metrics.ASWC }]
                         : []),
                     ].map((m) => (
                       <div
@@ -1426,31 +1524,46 @@ export function App() {
           </aside>
         </main>
 
-      {dataset && <div className="space-y-4 px-2.5 pb-6">
-        <ResultsTable key={`${dataset.dataset_id}-${nClusters}-${algorithm}`} dataset={dataset} simulation={simulation} currentStep={currentStep}
-          constraints={constraints} selectedPoint={selectedPoint} onSelectPoint={(point) => { setSelectedPoint(point); setInspectorTab("point"); }} />
-        {algorithm === "sSFCM" && <MatrixEditor key={`${dataset.dataset_id}-${dataset.points_raw.length}-${nClusters}`} dataset={dataset} nClusters={nClusters}
-          constraints={constraints} onDirtyChange={handleMatrixDirtyChange} onApply={(next) => { setConstraints(next); setErrorMsg(null); }} />}
-      </div>}
+      <WorkspaceDialog open={dataOpen && !!dataset} title="Dữ liệu & kết quả" onClose={closeData}>
+        {dataOpen && dataset && <>
+          <div className="flex flex-wrap gap-2 border-b border-slate-200 p-3">
+            <button type="button" className="data-button" aria-pressed={!dataEditing} onClick={() => setDataEditing(false)}>Xem dữ liệu và kết quả</button>
+            <button type="button" className="data-button" aria-pressed={dataEditing} onClick={() => setDataEditing(true)}>Chỉnh sửa dữ liệu{dataDraft ? " · Bản nháp" : ""}</button>
+          </div>
+          {!dataEditing ? <ResultsTable dataset={dataset} simulation={simulation} currentStep={currentStep} view={resultsView} onViewChange={setResultsView}
+            constraints={constraints} selectedPoint={selectedPoint} onSelectPoint={(point) => { setSelectedPoint(point); setInspectorTab("point"); }}
+            onViewPoint={() => { setDataOpen(false); setInspectorTab("point"); window.scrollTo({ top: 0, behavior: "smooth" }); }} />
+            : <DataEditor dataset={dataset} draft={dataDraft} onChange={setDataDraft} page={dataPage} onPageChange={setDataPage} onApply={(loaded, structureChanged) => {
+              if (structureChanged && (constraints.u_bar_entries.length || matrixDirty) && !window.confirm("Thêm/xóa điểm sẽ xóa ma trận và bản nháp ràng buộc vì ID điểm thay đổi. Tiếp tục?")) return;
+              configRevision.current += 1;
+              if (structureChanged) setConstraints(EMPTY_CONSTRAINTS);
+              setDataset(loaded); setSelectedDatasetId(loaded.dataset_id); setDataDraft(null); setSimulation(null); setIsPlaying(false); setCurrentStep(0);
+              if (nClusters > loaded.n_samples) setNClusters(Math.max(2, loaded.n_samples));
+              setCustomCenters2d([]); setInitMethod("kmeans++"); setSelectedPoint(0); setDataEditing(false); setResultsView(DEFAULT_RESULTS_VIEW);
+              setNotice("Đã áp dụng dữ liệu chỉnh sửa. Chạy lại mô phỏng để xem kết quả mới.");
+            }} />}
+        </>}
+      </WorkspaceDialog>
+      <WorkspaceDialog open={matrixOpen && algorithm === "sSFCM" && !!dataset} title="Ma trận bán giám sát Ū" onClose={closeMatrix}>
+        {matrixOpen && dataset && algorithm === "sSFCM" && <MatrixEditor dataset={dataset} nClusters={nClusters}
+          constraints={constraints} draft={matrixDraft} onDraftChange={handleMatrixDraftChange} page={matrixPage} onPageChange={setMatrixPage} onApply={(next) => { setConstraints(next); setErrorMsg(null); setNotice("Đã áp dụng ma trận. Chạy lại mô phỏng để cập nhật kết quả."); }} />}
+      </WorkspaceDialog>
+      <WorkspaceDialog open={closePrompt !== null} title="Giữ bản nháp trước khi đóng?" onClose={() => setClosePrompt(null)}>
+        <div className="space-y-4 p-5 text-sm">
+          <p>Bản nháp chưa áp dụng. Bạn có thể giữ để sửa tiếp hoặc lưu cùng phiên làm việc.</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="data-button" onClick={() => setClosePrompt(null)}>Tiếp tục sửa</button>
+            <button type="button" className="data-button" onClick={() => { if (closePrompt === "matrix") { handleMatrixDraftChange(null); setMatrixOpen(false); } else { setDataDraft(null); setDataOpen(false); } setClosePrompt(null); }}>Bỏ thay đổi và đóng</button>
+            <button type="button" className="rounded-md bg-blue-700 px-4 py-2 font-semibold text-white hover:bg-blue-800" onClick={() => { if (closePrompt === "matrix") setMatrixOpen(false); else setDataOpen(false); setClosePrompt(null); }}>Giữ bản nháp và đóng</button>
+          </div>
+        </div>
+      </WorkspaceDialog>
 
       <TheoryDrawer open={theoryOpen} onClose={() => setTheoryOpen(false)} />
       <CsvModal
         open={csvOpen}
         onClose={() => setCsvOpen(false)}
-        onLoaded={(loaded) => {
-          setDataset(loaded);
-          setSelectedDatasetId(loaded.dataset_id);
-          setNClusters(loaded.suggested_k);
-          setInitMethod("kmeans++");
-          setCustomCenters2d([]);
-          setToolMode("inspect");
-          setSelectedPoint(0);
-          setShowPointIds(loaded.n_samples <= 50);
-          setScaleMode(loaded.is_2d_native ? "none" : "minmax");
-          setConstraints(EMPTY_CONSTRAINTS);
-          setMatrixDirty(false);
-          setSimulation(null);
-        }}
+        onLoaded={applyImportedDataset}
       />
     </div>
   );

@@ -1,205 +1,112 @@
-import React, { useState } from "react";
-import { Upload, X } from "lucide-react";
-import { parseCsvDataset } from "../api";
+import { useEffect, useRef, useState } from "react";
+import { AlertTriangle } from "lucide-react";
+import { parseCsvDataset, previewCsv, type CsvPreview } from "../api";
 import type { DatasetData } from "../types";
+import { WorkspaceDialog } from "./WorkspaceDialog";
+import { Pagination } from "./Pagination";
 
-interface CsvModalProps {
-  open: boolean;
-  onClose: () => void;
-  onLoaded: (dataset: DatasetData) => void;
-}
+interface Props { open: boolean; onClose: () => void; onLoaded: (dataset: DatasetData) => void; }
 
-export const CsvModal: React.FC<CsvModalProps> = ({ open, onClose, onLoaded }) => {
+export function CsvModal({ open, onClose, onLoaded }: Props) {
   const [name, setName] = useState("Dữ liệu tùy chỉnh");
-  const [csvText, setCsvText] = useState("");
-  const [labelCol, setLabelCol] = useState<string>("");
-  const [redundantCols, setRedundantCols] = useState<string>("");
-  const [hasHeader, setHasHeader] = useState(false);
+  const [text, setText] = useState("");
+  const [label, setLabel] = useState("");
+  const [excluded, setExcluded] = useState<number[]>([]);
+  const [header, setHeader] = useState(false);
+  const [delimiter, setDelimiter] = useState("auto");
+  const [page, setPage] = useState(0);
+  const [preview, setPreview] = useState<CsvPreview | null>(null);
+  const [previewKey, setPreviewKey] = useState("");
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [applying, setApplying] = useState(false);
+  const [error, setError] = useState("");
+  const [fileError, setFileError] = useState("");
+  const pageSize = 25;
+  const configKey = JSON.stringify([text, label, excluded, header, delimiter, page]);
+  const latest = useRef({ configKey, open });
+  latest.current = { configKey, open };
+  const fileVersion = useRef(0);
 
-  if (!open) return null;
+  useEffect(() => {
+    if (!open || !text.trim() || fileError) return;
+    const controller = new AbortController();
+    setLoading(true); setError("");
+    const timer = window.setTimeout(() => {
+      previewCsv({ csv_text: text, label_column: label === "" ? null : Number(label), redundant_columns: excluded, has_header: header, name, delimiter, page, page_size: pageSize }, controller.signal)
+        .then((value) => { if (!controller.signal.aborted) { setPreview(value); setPreviewKey(configKey); } })
+        .catch((err) => { if (!controller.signal.aborted) { setError((err as Error).message); setPreviewKey(""); } })
+        .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    }, 250);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [open, configKey, fileError]);
 
-  const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setName(file.name.replace(/\.[^.]+$/, ""));
-    const text = await file.text();
-    setCsvText(text);
-  };
+  const canApply = !!preview?.valid && previewKey === configKey && !loading && !fileError && !error && !applying;
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    if (!csvText.trim()) {
-      setError("Vui lòng chọn file hoặc dán nội dung CSV/DATA.");
-      return;
-    }
-    try {
-      setLoading(true);
-      const lbl =
-        labelCol.trim() !== "" ? Math.max(0, parseInt(labelCol.trim(), 10) - 1) : null;
-      const red = redundantCols
-        .split(",")
-        .map((s) => s.trim())
-        .filter((s) => s !== "")
-        .map((s) => parseInt(s, 10) - 1)
-        .filter((n) => !Number.isNaN(n) && n >= 0);
-
-      const data = await parseCsvDataset({
-        csv_text: csvText,
-        label_column: lbl,
-        redundant_columns: red,
-        has_header: hasHeader,
-        name: name.trim() || "Dữ liệu CSV",
-      });
-      onLoaded(data);
-      onClose();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Không đọc được file dữ liệu.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const previewLines = csvText
-    .split(/\r?\n/)
-    .filter((l) => l.trim().length > 0)
-    .slice(0, 5);
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/35 p-4">
-      <div className="w-full max-w-lg rounded-xl border border-slate-200 bg-white shadow-xl">
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
-          <h2 className="text-sm font-semibold text-slate-900">
-            Nạp bộ dữ liệu CSV / DATA / TXT
-          </h2>
-          <button
-            onClick={onClose}
-            className="rounded p-1 text-slate-500 hover:bg-slate-100"
-            aria-label="Đóng"
-          >
-            <X className="h-4 w-4" />
-          </button>
+  return <WorkspaceDialog open={open} title="Nhập dữ liệu CSV" onClose={onClose}>
+    <form onSubmit={async (event) => {
+      event.preventDefault();
+      if (!canApply) return;
+      setApplying(true); setError("");
+      const key = configKey;
+      try {
+        const data = await parseCsvDataset({ csv_text: text, label_column: label === "" ? null : Number(label), redundant_columns: excluded, has_header: header, delimiter, name: name.trim() || "Dữ liệu CSV" });
+        if (latest.current.open && latest.current.configKey === key) onLoaded(data);
+      } catch (err) { if (latest.current.open) setError((err as Error).message); }
+      finally { setApplying(false); }
+    }}>
+      <div className="space-y-4 p-4 text-sm">
+        <p className="text-slate-600">Chọn file để xem bảng bên dưới. Dữ liệu đang mô phỏng chỉ thay đổi khi bấm Sử dụng dữ liệu. Tối đa 5 MB, 10.000 điểm và 100 thuộc tính.</p>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <label className="space-y-1">Chọn file CSV / DATA / TXT
+            <input className="block w-full text-sm" type="file" accept=".csv,.data,.dat,.txt,.tsv" aria-label="File dữ liệu CSV" onChange={async (e) => {
+              const file = e.target.files?.[0]; e.target.value = "";
+              if (!file) return;
+              const version = ++fileVersion.current;
+              if (file.size > 5 * 1024 * 1024) { setFileError("File quá lớn. Chọn file tối đa 5 MB."); return; }
+              setFileError("");
+              try {
+                const content = await file.text();
+                if (version !== fileVersion.current) return;
+                setText(content); setName(file.name.replace(/\.[^.]+$/, "")); setLabel(""); setExcluded([]); setPage(0); setPreview(null); setPreviewKey(""); setError("");
+              } catch { setFileError("Không đọc được file. Hãy chọn lại."); }
+            }} />
+          </label>
+          <label className="space-y-1">Tên dữ liệu<input className="data-input block w-full" value={name} onChange={(e) => setName(e.target.value)} maxLength={200} /></label>
+          <label className="space-y-1">Dấu phân cách<select className="data-input block w-full" value={delimiter} onChange={(e) => { setDelimiter(e.target.value); setPage(0); setLabel(""); setExcluded([]); }}>
+            <option value="auto">Tự nhận diện</option><option value="comma">Dấu phẩy (,)</option><option value="semicolon">Dấu chấm phẩy (;)</option><option value="tab">Tab</option><option value="space">Khoảng trắng</option>
+          </select></label>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={header} onChange={(e) => { setHeader(e.target.checked); setPage(0); }} />Dòng đầu là tiêu đề</label>
         </div>
-
-        <form onSubmit={handleSubmit} className="space-y-3.5 p-5 text-xs">
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="mb-1 block font-medium text-slate-700">
-                Tên hiển thị
-              </label>
-              <input
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-slate-900 focus:border-blue-600 focus:outline-none"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block font-medium text-slate-700">
-                Chọn tệp từ máy
-              </label>
-              <label className="flex cursor-pointer items-center justify-center gap-1.5 rounded-md border border-dashed border-slate-300 bg-slate-50 px-2.5 py-1.5 font-medium text-slate-700 hover:border-blue-500 hover:bg-blue-50/50">
-                <Upload className="h-3.5 w-3.5" />
-                Chọn file (.csv, .data, .txt)
-                <input
-                  type="file"
-                  accept=".csv,.data,.dat,.txt"
-                  className="hidden"
-                  onChange={handleFile}
-                />
-              </label>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-3 gap-3">
-            <div>
-              <label className="mb-1 block font-medium text-slate-700">
-                Cột nhãn (từ 1)
-              </label>
-              <input
-                type="number"
-                min={1}
-                placeholder="VD: 5 (trống nếu không có)"
-                value={labelCol}
-                onChange={(e) => setLabelCol(e.target.value)}
-                className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 focus:border-blue-600 focus:outline-none"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block font-medium text-slate-700">
-                Cột bỏ qua (ID...)
-              </label>
-              <input
-                type="text"
-                placeholder="VD: 1 hoặc 1,2"
-                value={redundantCols}
-                onChange={(e) => setRedundantCols(e.target.value)}
-                className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 focus:border-blue-600 focus:outline-none"
-              />
-            </div>
-            <div className="flex items-end pb-1.5">
-              <label className="flex cursor-pointer items-center gap-2 font-medium text-slate-700">
-                <input
-                  type="checkbox"
-                  checked={hasHeader}
-                  onChange={(e) => setHasHeader(e.target.checked)}
-                  className="rounded border-slate-300 text-blue-600"
-                />
-                Dòng đầu là tiêu đề
-              </label>
-            </div>
-          </div>
-
-          <div>
-            <label className="mb-1 block font-medium text-slate-700">
-              Nội dung dữ liệu (phân tách bằng dấu phẩy hoặc khoảng trắng)
-            </label>
-            <textarea
-              rows={5}
-              value={csvText}
-              onChange={(e) => setCsvText(e.target.value)}
-              placeholder="5.1,3.5,1.4,0.2,Iris-setosa&#10;4.9,3.0,1.4,0.2,Iris-setosa"
-              className="w-full rounded-md border border-slate-300 p-2 font-mono-num text-[11px] focus:border-blue-600 focus:outline-none"
-            />
-          </div>
-
-          {previewLines.length > 0 && (
-            <div className="rounded border border-slate-200 bg-slate-50 p-2">
-              <div className="mb-1 font-medium text-slate-600">
-                Xem trước 5 dòng đầu:
-              </div>
-              <pre className="overflow-x-auto font-mono-num text-[10.5px] text-slate-700">
-                {previewLines.join("\n")}
-              </pre>
-            </div>
-          )}
-
-          {error && (
-            <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-red-700">
-              {error}
-            </div>
-          )}
-
-          <div className="flex justify-end gap-2 pt-1">
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-md border border-slate-300 px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50"
-            >
-              Hủy
-            </button>
-            <button
-              type="submit"
-              disabled={loading}
-              className="rounded-md bg-blue-700 px-4 py-1.5 font-medium text-white hover:bg-blue-800 disabled:opacity-50"
-            >
-              {loading ? "Đang xử lý..." : "Nạp dữ liệu"}
-            </button>
-          </div>
-        </form>
+        <details><summary className="cursor-pointer text-blue-800">Dán hoặc sửa nội dung file</summary>
+          <textarea aria-label="Nội dung CSV" className="data-input mt-2 w-full font-mono-num text-xs" rows={4} value={text} onChange={(e) => { setText(e.target.value); setFileError(""); setPage(0); }} />
+        </details>
+        {preview && <div className="flex flex-wrap items-center gap-4 rounded-md bg-slate-50 p-3">
+          <label>Cột nhãn <select className="data-input ml-2" aria-label="Cột nhãn" value={label} onChange={(e) => { const next = e.target.value; setLabel(next); setExcluded((current) => current.filter((c) => String(c) !== next)); }}>
+            <option value="">Không có nhãn</option>{preview.headers.map((value, c) => <option key={c} value={c}>{c + 1}. {value}</option>)}
+          </select></label>
+          <span className="text-xs text-slate-600">Chọn Bỏ qua ở đầu cột để loại ID hoặc cột không dùng. Các ô lỗi được đánh dấu kèm thông báo.</span>
+        </div>}
+        {(error || fileError) && <p role="alert" className="rounded-md bg-red-50 p-3 text-red-800">{fileError || error}</p>}
+        {loading && <p role="status" className="text-blue-800">Đang kiểm tra bảng dữ liệu…</p>}
+        {preview && <p role="status">{preview.n_rows} dòng · {preview.headers.length} cột · {preview.n_features} thuộc tính sử dụng{preview.valid ? " · Dữ liệu hợp lệ" : " · Cần sửa lỗi trước khi sử dụng"}</p>}
+        {!!preview?.issues.length && <div role="alert" className="max-h-28 overflow-auto rounded-md bg-red-50 p-3 text-xs text-red-800">{preview.issues.slice(0, 10).map((issue, i) => <p key={i}>Dòng dữ liệu {issue.row}, cột {issue.column}: {issue.message}</p>)}{preview.issues.length > 10 && <p>Đang hiển thị 10 lỗi đầu; bảng đánh dấu tối đa 100 lỗi.</p>}</div>}
       </div>
-    </div>
-  );
-};
+      {preview && <>
+        <div role="region" aria-label="Bảng xem trước CSV" tabIndex={0} className="data-table-region max-h-[48dvh] overflow-auto">
+          <table className="data-table"><thead><tr><th scope="col">ID điểm</th>{preview.headers.map((value, c) => <th scope="col" key={c}>
+            <div>{value}</div><label className="mt-1 flex items-center gap-1 text-xs font-normal"><input type="checkbox" checked={excluded.includes(c)} disabled={String(c) === label} aria-label={`Bỏ qua cột ${c + 1}`} onChange={(e) => setExcluded((current) => e.target.checked ? [...current, c] : current.filter((item) => item !== c))} />{String(c) === label ? "Nhãn thật" : "Bỏ qua"}</label>
+          </th>)}</tr></thead><tbody>{preview.rows.map((row, i) => <tr key={i}><th scope="row">#{page * pageSize + i + 1}</th>{row.map((value, c) => {
+            const issue = preview.issues.find((item) => item.row === page * pageSize + i + 1 && item.column === c + 1);
+            return <td key={c} title={issue?.message} className={issue ? "bg-red-50 text-red-800" : excluded.includes(c) ? "text-slate-500 line-through" : String(c) === label ? "bg-blue-50" : ""}>{value || "(trống)"}{issue && <AlertTriangle className="ml-2 inline-block" size={14} aria-label="Ô không hợp lệ" />}</td>;
+          })}</tr>)}</tbody></table>
+        </div>
+        <Pagination page={page} count={preview.n_rows} pageSize={pageSize} onChange={setPage} />
+      </>}
+      {!text.trim() && <p className="p-8 text-center text-slate-600">Bảng xem trước xuất hiện ngay sau khi bạn chọn file hoặc dán nội dung.</p>}
+      <div className="dialog-actions flex justify-end gap-2">
+        <button type="button" className="data-button" onClick={onClose}>Đóng, giữ bản nháp</button>
+        <button type="submit" disabled={!canApply} className="rounded-md bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50">{applying ? "Đang chuẩn bị dữ liệu…" : "Sử dụng dữ liệu"}</button>
+      </div>
+    </form>
+  </WorkspaceDialog>;
+}

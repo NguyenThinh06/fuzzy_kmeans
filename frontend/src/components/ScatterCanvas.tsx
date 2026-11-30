@@ -71,7 +71,7 @@ export const ScatterCanvas: React.FC<ScatterCanvasProps> = ({
     const ro = new ResizeObserver((entries) => {
       for (const entry of entries) {
         const w = Math.max(220, Math.floor(entry.contentRect.width));
-        const h = Math.max(380, Math.floor(entry.contentRect.height));
+        const h = Math.max(220, Math.floor(entry.contentRect.height));
         setSize({ width: w, height: h });
       }
     });
@@ -183,7 +183,9 @@ export const ScatterCanvas: React.FC<ScatterCanvasProps> = ({
             const dy = wy - c[1];
             return Math.max(1e-9, dx * dx + dy * dy);
           });
-          const inv = dists.map((d) => d ** (-1 / (fuzziness - 1)));
+          const logWeights = dists.map((d) => -Math.log(d) / (fuzziness - 1));
+          const largest = Math.max(...logWeights);
+          const inv = logWeights.map((v) => Math.exp(v - largest));
           const sumInv = inv.reduce((a, b) => a + b, 0);
           let bestC = 0;
           let bestU = 0;

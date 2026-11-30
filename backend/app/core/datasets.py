@@ -9,6 +9,7 @@ import pandas as pd
 from sklearn.datasets import make_blobs, make_moons
 from sklearn.decomposition import PCA
 from sklearn.preprocessing import LabelEncoder, MinMaxScaler, StandardScaler
+from .imports import inspect_table
 
 DATASETS_DIR = Path(__file__).resolve().parents[2] / "datasets"
 
@@ -271,39 +272,24 @@ def parse_custom_csv(
     redundant_columns: Optional[list[int]] = None,
     has_header: bool = False,
     name: str = "Dữ liệu tải lên",
+    delimiter: str = "auto",
 ) -> DatasetBundle:
     """Đọc dữ liệu CSV/TXT tùy chỉnh do người dùng tải lên."""
-    from io import StringIO
-
-    df = pd.read_csv(
-        StringIO(csv_text.strip()),
-        header=0 if has_header else None,
-        sep=r"\s+|,|;",
-        engine="python",
-    )
-    if df.empty or df.shape[1] < 2:
-        raise ValueError("File dữ liệu phải có ít nhất 2 cột và 1 dòng hợp lệ.")
-
-    n_cols = df.shape[1]
-    drop_set: set[int] = set(redundant_columns or [])
+    headers, rows, _, feat_cols, issues = inspect_table(csv_text, label_column, redundant_columns, has_header, delimiter)
+    if issues:
+        issue = issues[0]
+        raise ValueError(f"Dòng dữ liệu {issue['row']}, cột {issue['column']}: {issue['message']}")
     true_labels: Optional[list[str]] = None
     true_idx: Optional[np.ndarray] = None
-    suggested_k = 3
+    suggested_k = min(3, len(rows))
 
     if label_column is not None:
-        if not (0 <= label_column < n_cols):
-            raise ValueError(f"Chỉ số cột nhãn {label_column + 1} nằm ngoài phạm vi 1..{n_cols}.")
-        drop_set.add(label_column)
-        true_labels = [str(v) for v in df.iloc[:, label_column].tolist()]
+        true_labels = [row[label_column] for row in rows]
         true_idx = _encode_labels(true_labels)
         suggested_k = max(2, min(12, len(set(true_labels))))
 
-    feat_cols = [i for i in range(n_cols) if i not in drop_set]
-    if not feat_cols:
-        raise ValueError("Không còn cột đặc trưng nào sau khi loại cột nhãn và cột dư thừa.")
-
-    X = df.iloc[:, feat_cols].apply(pd.to_numeric, errors="raise").to_numpy(dtype=float)
-    feature_names = [str(df.columns[i]) if has_header else f"Cột {i + 1}" for i in feat_cols]
+    X = np.array([[float(row[c]) for c in feat_cols] for row in rows])
+    feature_names = [headers[c] for c in feat_cols]
     pts_2d, is_native = _compute_display_2d(X)
 
     return DatasetBundle(

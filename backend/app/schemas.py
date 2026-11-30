@@ -33,28 +33,28 @@ class AlgorithmParams(StrictPayload):
 
 
 class SimulateRequest(StrictPayload):
-    dataset_id: str = "yasunori_2009"
+    dataset_id: str = "iris"
     custom_dataset: Optional[CustomDatasetPayload] = None
     algorithm: Literal["sSFCM", "KMeans"] = "sSFCM"
-    n_clusters: int = Field(default=2, ge=2, le=20)
-    scale_mode: Literal["none", "minmax", "standard"] = "none"
+    n_clusters: int = Field(default=3, ge=2, le=15)
+    scale_mode: Literal["none", "minmax", "standard"] = "minmax"
     init_method: Literal["kmeans++", "random", "custom"] = "kmeans++"
     custom_centers_2d: Optional[list[list[float]]] = None
-    seed: int = 42
+    seed: int = Field(default=42, ge=0, le=4294967295)
     params: AlgorithmParams = Field(default_factory=AlgorithmParams)
     constraints: ConstraintPayload = Field(default_factory=ConstraintPayload)
 
 
 class AutoConstraintsRequest(StrictPayload):
-    dataset_id: str = "overlapping_2d"
+    dataset_id: str = "iris"
     custom_dataset: Optional[CustomDatasetPayload] = None
-    n_clusters: int = Field(default=3, ge=2, le=20)
+    n_clusters: int = Field(default=3, ge=2, le=15)
     scale_mode: Literal["none", "minmax", "standard"] = "minmax"
     mode: Literal["stratified", "borderline"] = "stratified"
     supervised_rate: float = Field(default=20.0, ge=0.0, le=100.0)
     u_bar_confidence: float = Field(default=0.7, ge=0.0, le=1.0)
     mislabel_rate: float = Field(default=0.0, ge=0.0, le=100.0)
-    seed: int = 42
+    seed: int = Field(default=42, ge=0, le=4294967295)
 
 
 class CsvParseRequest(StrictPayload):
@@ -63,3 +63,9 @@ class CsvParseRequest(StrictPayload):
     redundant_columns: list[int] = Field(default_factory=list)
     has_header: bool = False
     name: str = "Dữ liệu CSV"
+    delimiter: Literal["auto", "comma", "semicolon", "tab", "space"] = "auto"
+
+
+class CsvPreviewRequest(CsvParseRequest):
+    page: int = Field(default=0, ge=0)
+    page_size: int = Field(default=25, ge=1, le=100)

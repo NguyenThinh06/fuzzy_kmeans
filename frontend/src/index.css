@@ -1,4 +1,11 @@
 @import "tailwindcss";
+@import "@fontsource/be-vietnam-pro/400.css";
+@import "@fontsource/be-vietnam-pro/500.css";
+@import "@fontsource/be-vietnam-pro/600.css";
+@import "@fontsource/be-vietnam-pro/700.css";
+@import "@fontsource/jetbrains-mono/400.css";
+@import "@fontsource/jetbrains-mono/500.css";
+@import "@fontsource/jetbrains-mono/600.css";
 
 :root {
   --bg-canvas: #f5f7fa;
@@ -92,4 +99,28 @@ input[type="range"] {
 button:focus-visible, input:focus-visible, select:focus-visible, [tabindex="0"]:focus-visible, a:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+.workspace-dialog {
+  inset: 0;
+  margin: auto;
+  width: min(1440px, calc(100vw - 32px));
+  max-width: none;
+  height: min(940px, calc(100dvh - 32px));
+  max-height: none;
+  padding: 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  color: var(--text-primary);
+  background: var(--bg-surface);
+}
+.workspace-dialog[open] { display: flex; flex-direction: column; }
+.workspace-dialog::backdrop { background: rgb(15 23 42 / 45%); }
+.workspace-dialog-content { flex: 1; min-height: 0; overflow: auto; }
+.workspace-dialog .data-table-region { max-height: 48dvh; }
+.workspace-dialog section[aria-labelledby="results-heading"], .workspace-dialog section[aria-labelledby="matrix-heading"] { border: 0; border-radius: 0; }
+.dialog-actions { position: sticky; bottom: 0; z-index: 25; background: white; border-top: 1px solid var(--border-subtle); padding: 12px 16px; }
+@media (max-width: 640px) {
+  .workspace-dialog { width: 100vw; height: 100dvh; border-radius: 0; }
+  .workspace-dialog input, .workspace-dialog select { font-size: 16px; }
 }

@@ -5,6 +5,7 @@ from typing import Optional
 
 import numpy as np
 from scipy.optimize import linear_sum_assignment
+from scipy.spatial.distance import cdist
 from sklearn import metrics as sk_metrics
 
 
@@ -112,28 +113,17 @@ def compute_simplified_silhouettes(
     if k_eff < 2:
         return 0.0, 0.0
 
-    cluster_pos = {cid: pos for pos, cid in enumerate(active_ids)}
-    cluster_sizes = {cid: len(members[pos]) for pos, cid in enumerate(active_ids)}
-
     # Khoảng cách từ mọi điểm tới tất cả các tâm cụm hoạt động: (N, k_eff)
     dist_to_centroids = np.linalg.norm(X[:, None, :] - centroids[None, :, :], axis=2)
-
-    sswc_vals = np.zeros(len(X), dtype=float)
-    asswc_vals = np.zeros(len(X), dtype=float)
-
-    for j in range(len(X)):
-        cid = int(labels[j])
-        if cluster_sizes.get(cid, 0) <= 1:
-            sswc_vals[j] = 0.0
-            asswc_vals[j] = 0.0
-            continue
-        pos = cluster_pos[cid]
-        a_pj = float(dist_to_centroids[j, pos])
-        other_dists = np.delete(dist_to_centroids[j], pos)
-        b_pj = float(np.min(other_dists))
-        denom = max(a_pj, b_pj)
-        sswc_vals[j] = (b_pj - a_pj) / denom if denom > 1e-15 else 0.0
-        asswc_vals[j] = b_pj / (a_pj + eps)
+    positions = np.searchsorted(active_ids, labels)
+    indices = np.arange(len(X))
+    a = dist_to_centroids[indices, positions].copy()
+    dist_to_centroids[indices, positions] = np.inf
+    b = np.min(dist_to_centroids, axis=1)
+    denom = np.maximum(a, b)
+    valid = np.array([len(group) for group in members])[positions] > 1
+    sswc_vals = np.divide(b - a, denom, out=np.zeros(len(X)), where=valid & (denom > 1e-15))
+    asswc_vals = np.where(valid, b / (a + eps), 0.0)
 
     return _safe_float(float(np.mean(sswc_vals))), _safe_float(float(np.mean(asswc_vals)))
 
@@ -147,14 +137,13 @@ def compute_exact_silhouettes(
     """
     n = len(X)
     _, active_ids, members = _cluster_centroids_from_labels(X, labels, n_clusters)
-    if len(active_ids) < 2 or n > 1200:
-        # Với dữ liệu quá lớn (>1200 điểm), trả về SSWC/ASSWC để giữ phản hồi mượt
-        if n > 1200:
-            return compute_simplified_silhouettes(X, labels, n_clusters, eps)
+    if n > 1200:
+        raise ValueError("SWC/ASWC đầy đủ vượt giới hạn 1.200 điểm; dùng chỉ số giản lược với tên SSWC/ASSWC.")
+    if len(active_ids) < 2:
         return 0.0, 0.0
 
-    diff = X[:, None, :] - X[None, :, :]
-    dist_mat = np.sqrt(np.sum(diff * diff, axis=2))
+    # Avoid allocating an N × N × feature_count tensor for high-dimensional data.
+    dist_mat = cdist(X, X, metric="euclidean")
 
     swc_vals = np.zeros(n, dtype=float)
     aswc_vals = np.zeros(n, dtype=float)
@@ -192,20 +181,16 @@ def evaluate_internal(
 ) -> dict[str, float]:
     """Tính toàn bộ bộ chỉ số nội bộ (Relative Criteria)."""
     sswc, asswc = compute_simplified_silhouettes(X, labels, n_clusters)
-    if include_exact_silhouette and len(X) <= 800:
-        swc, aswc = compute_exact_silhouettes(X, labels, n_clusters)
-    else:
-        swc, aswc = sswc, asswc
-
-    return {
+    result = {
         "SSWC": sswc,
         "ASSWC": asswc,
-        "SWC": swc,
-        "ASWC": aswc,
         "PBM": compute_pbm(X, labels, n_clusters),
         "VRC": compute_vrc(X, labels, n_clusters),
         "DBI": compute_dbi(X, labels, n_clusters),
     }
+    if include_exact_silhouette and len(X) <= 800:
+        result["SWC"], result["ASWC"] = compute_exact_silhouettes(X, labels, n_clusters)
+    return result
 
 
 def _comb2(x: np.ndarray) -> float:

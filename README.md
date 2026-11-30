@@ -15,15 +15,17 @@
 - Chọn tâm bằng K-Means++, ngẫu nhiên hoặc đặt tay trên dữ liệu 2D gốc.
 - Sáu bộ dữ liệu UCI trong danh sách chọn: Iris (mặc định), Wine, Ecoli, Glass, WDBC và Vertebral Column.
 - Nhập CSV/DATA/TXT hoặc tự vẽ điểm 2D; chuẩn hóa Min-Max/Z-Score và chiếu PCA để hiển thị dữ liệu nhiều chiều.
-- Bảng dữ liệu và kết quả: thuộc tính gốc, nhãn thật nếu có, cụm được gán, độ thuộc U và ràng buộc Ū; lọc, phân trang, chọn điểm trên đồ thị và xuất CSV.
+- Popup dữ liệu và kết quả: thuộc tính gốc, nhãn thật nếu có, cụm được gán, độ thuộc U và ràng buộc Ū; lọc, phân trang, chọn điểm trên đồ thị và xuất CSV.
 - Nhập ma trận bán giám sát Ū bằng tay, dán vùng ô từ Excel hoặc import CSV; tải file mẫu và xuất lại ma trận.
+- Bảng xem trước ngay trong popup nhập CSV, chọn vai trò cột và báo lỗi từng ô trước khi áp dụng.
+- Chỉnh sửa dữ liệu, thêm/xóa điểm; giữ bản nháp khi đóng popup. Lưu/mở phiên JSON để khôi phục dữ liệu, cấu hình, ràng buộc và bản nháp sau khi đóng trình duyệt.
 - Chỉ số nội bộ SSWC, ASSWC, SWC, ASWC, PBM, VRC, DBI; chỉ số ngoại bộ ARI, Jaccard, RI, Accuracy và ma trận nhầm lẫn khi có nhãn thật.
 
 ## Bảng kết quả và ma trận bán giám sát
 
-Bên dưới vùng mô phỏng có bảng kết quả. Sau khi chạy, bảng mặc định hiển thị vòng cuối; bật **Theo vòng lặp đang xem** để đồng bộ với playback. Bấm ID điểm để chọn điểm đó trên đồ thị. File kết quả CSV chứa tất cả điểm theo bộ lọc, không chỉ trang đang xem.
+Bấm **Dữ liệu & kết quả** trên thanh công cụ để mở bảng. Sau khi chạy, bảng mặc định hiển thị vòng cuối; bật **Theo vòng lặp đang xem** để đồng bộ với playback. Bấm ID điểm rồi **Xem trên đồ thị** để quay về điểm đó. File kết quả CSV chứa tất cả điểm theo bộ lọc, không chỉ trang đang xem. **Tải dữ liệu CSV** xuất dữ liệu gốc, dùng được cả trước khi chạy mô phỏng.
 
-Với sSFCM, nhập trực tiếp ma trận **Ū** ở phần bên dưới, dán vùng ô từ Excel hoặc bấm **Import ma trận CSV**. Đây là ma trận sàn độ thuộc, không phải ma trận U do thuật toán tính ra. Mỗi giá trị nằm trong `[0, 1]`; tổng mỗi hàng không vượt quá 1. Hàng toàn 0 không có ràng buộc. Không cần nhãn thật khi nhập ma trận bằng tay hoặc bằng file.
+Với sSFCM, mở **Ma trận bán giám sát Ū** để nhập trực tiếp, dán vùng ô từ Excel hoặc bấm **Import ma trận CSV**. Đây là ma trận sàn độ thuộc, không phải ma trận U do thuật toán tính ra. Mỗi giá trị nằm trong `[0, 1]`; tổng mỗi hàng không vượt quá 1. Hàng toàn 0 không có ràng buộc. Không cần nhãn thật khi nhập ma trận bằng tay hoặc bằng file.
 
 Ví dụ file cho dữ liệu đang chọn có 3 cụm:
 
@@ -39,6 +41,15 @@ point_id,cluster_1,cluster_2,cluster_3
 - Import và sửa ô tạo bản nháp. Kiểm tra rồi bấm **Áp dụng ma trận** để thay toàn bộ ràng buộc cũ và chạy lại mô phỏng. **Hủy chỉnh sửa** giữ ma trận đang áp dụng.
 - Sinh tự động và gán trên đồ thị cùng cập nhật ma trận này. Sửa một ô trên đồ thị giữ các ô khác của điểm đó, miễn tổng hàng hợp lệ.
 - Đổi dữ liệu xóa ma trận cũ. Đổi số cụm yêu cầu xác nhận xóa ma trận/bản nháp. K-Means không dùng ma trận bán giám sát.
+
+## Nhập, sửa dữ liệu và lưu phiên
+
+- **Nhập dữ liệu CSV:** chọn file hoặc dán nội dung, xem bảng ngay bên dưới. Chọn dấu phân cách, dòng tiêu đề, cột nhãn và các cột bỏ qua. CSV có dấu ngoặc kép, dấu phẩy trong nhãn và nhãn có khoảng trắng được giữ nguyên. Ô trống hoặc không phải số trong cột thuộc tính được báo theo ID dòng dữ liệu và cột. Chỉ bấm **Sử dụng dữ liệu** khi bảng hợp lệ; thao tác này thay dữ liệu và xóa ràng buộc/kết quả cũ.
+- **Chỉnh sửa dữ liệu:** trong popup dữ liệu, chọn tab chỉnh sửa để sửa giá trị, nhãn, tên thuộc tính hoặc thêm/xóa điểm. Áp dụng sẽ chạy lại bước chuẩn bị dữ liệu và xóa kết quả cũ. Thêm/xóa điểm làm đổi ID nên cần xóa ràng buộc; sửa giá trị trên cùng điểm giữ ràng buộc. Đóng popup có thể giữ bản nháp, bỏ thay đổi hoặc tiếp tục sửa.
+- **Lưu phiên / Mở phiên:** dùng file JSON phiên bản 1, tối đa 20 MB. Lưu dữ liệu gốc, thuật toán, tham số, tâm tùy chỉnh, ma trận đang áp dụng và cả bản nháp chưa hợp lệ. Mở phiên kiểm tra file trước khi thay workspace, tính lại phép chiếu và yêu cầu chạy lại kết quả. Phiên không lưu lịch sử mô phỏng để tránh dùng kết quả cũ với cấu hình mới. Bản nháp chỉ ở bộ nhớ trình duyệt đến khi lưu phiên; tải lại trang sẽ mất bản nháp chưa lưu.
+- Giới hạn dữ liệu: 5 MB cho file CSV, 10.000 điểm, 100 thuộc tính và 500.000 ô. Mô phỏng lưu đủ mọi vòng lặp; cấu hình có `số điểm × số cụm × max_iter > 2.000.000` bị từ chối kèm hướng dẫn giảm cấu hình, không âm thầm lấy mẫu.
+- SSWC/ASSWC được tính mỗi vòng; SWC/ASWC đầy đủ chỉ tính ở vòng cuối với tối đa 800 điểm. Không hiển thị giá trị giản lược dưới tên chỉ số đầy đủ.
+- Font giao diện được đóng kèm bản build, không tải từ Google Fonts. Phần ứng dụng không cần Internet khi backend/frontend đã chạy cục bộ; đóng gói EXE là bước tiếp theo.
 
 ## Chạy trên Windows
 

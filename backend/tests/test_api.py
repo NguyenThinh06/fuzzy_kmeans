@@ -13,7 +13,7 @@ def test_health_and_only_two_algorithm_choices():
     assert [a["id"] for a in metadata["algorithms"]] == ["sSFCM", "KMeans"]
     assert {d["id"] for d in metadata["datasets"]} == {"iris", "wine", "ecoli", "glass", "wdbc", "vertebral"}
     paths = client.get("/openapi.json").json()["paths"]
-    assert set(paths) == {"/api/health", "/api/meta", "/api/datasets/{dataset_id}", "/api/datasets/parse-csv", "/api/constraints/auto", "/api/simulate"}
+    assert set(paths) == {"/api/health", "/api/meta", "/api/datasets/{dataset_id}", "/api/datasets/parse-csv", "/api/datasets/preview-csv", "/api/datasets/validate", "/api/constraints/auto", "/api/simulate"}
 
 
 @pytest.mark.parametrize("dataset", ["yasunori_2009", "iris", "two_moons_2d", "glass"])
@@ -66,12 +66,12 @@ def test_reject_unsupported_choices_and_invalid_constraints():
     assert client.post("/api/simulate", json={"algorithm": "FCM"}).status_code == 422
     assert client.post("/api/simulate", json={"params": {"m": 1}}).status_code == 422
     assert client.post("/api/simulate", json={"params": {"unused": 2}}).status_code == 422
-    assert client.post("/api/simulate", json={"constraints": {"u_bar_entries": [{"point_index": 100, "cluster_index": 0, "value": 0.5}]}}).status_code == 400
+    assert client.post("/api/simulate", json={"constraints": {"u_bar_entries": [{"point_index": 150, "cluster_index": 0, "value": 0.5}]}}).status_code == 400
     assert client.post("/api/simulate", json={"constraints": {"u_bar_entries": [{"point_index": 0, "cluster_index": 0, "value": 0.7}, {"point_index": 0, "cluster_index": 1, "value": 0.7}]}}).status_code == 400
 
 
 def test_custom_centers_and_multidimensional_data():
-    custom = client.post("/api/simulate", json={"init_method": "custom", "custom_centers_2d": [[2.5, 5], [9, 5]]})
+    custom = client.post("/api/simulate", json={"dataset_id": "yasunori_2009", "n_clusters": 2, "scale_mode": "none", "init_method": "custom", "custom_centers_2d": [[2.5, 5], [9, 5]]})
     assert custom.status_code == 200
     iris = client.post("/api/simulate", json={"dataset_id": "iris", "n_clusters": 3, "scale_mode": "minmax"})
     assert iris.status_code == 200

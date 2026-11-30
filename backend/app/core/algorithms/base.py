@@ -65,7 +65,7 @@ def initialize_centers(
         if custom_centers is None:
             raise ValueError("Hãy đặt đủ tâm khởi tạo trên đồ thị.")
         centers = np.asarray(custom_centers, dtype=float)
-        if centers.shape != (n_clusters, X.shape[1]) or not np.isfinite(centers).all():
+        if centers.shape != (n_clusters, X.shape[1]) or not np.isfinite(centers).all() or np.any(np.abs(centers) > 1e100):
             raise ValueError("Tâm khởi tạo không hợp lệ hoặc không đủ số cụm.")
         return centers.copy()
     if method == "random":
@@ -90,7 +90,8 @@ def standard_fcm_membership(sq_dists: np.ndarray, m: float) -> np.ndarray:
 
     if np.any(~has_zero):
         d = sq_dists[~has_zero]
-        inv = d ** (-1.0 / (m - 1.0))
+        log_weights = -np.log(d) / (m - 1.0)
+        inv = np.exp(log_weights - np.max(log_weights, axis=1, keepdims=True))
         U[~has_zero] = inv / np.sum(inv, axis=1, keepdims=True)
     return U
 

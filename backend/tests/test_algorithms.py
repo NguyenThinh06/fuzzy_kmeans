@@ -5,6 +5,7 @@ from sklearn.cluster import KMeans
 from app.core.algorithms import ConstraintSpec, initialize_centers, run_kmeans, run_ssfcm
 from app.core.datasets import YASUNORI_20_POINTS
 from app.core.algorithms.base import compute_constraint_stats
+from app.core.algorithms.base import standard_fcm_membership
 
 
 def test_kmeans_matches_sklearn_on_separated_clusters():
@@ -74,3 +75,14 @@ def test_nonfinite_or_out_of_range_floor_is_rejected(value):
     floor[0, 0] = value
     with pytest.raises(ValueError):
         run_ssfcm(YASUNORI_20_POINTS, initialize_centers(YASUNORI_20_POINTS, 2), ConstraintSpec(floor))
+
+
+def test_membership_remains_finite_for_fuzzifier_close_to_one():
+    distances = np.array([[1e-16, 1e12, 1], [1e6, 1e6, 1e6], [0, 0, 10]])
+    with np.errstate(over="raise", invalid="raise"):
+        membership = standard_fcm_membership(distances, 1.000001)
+    assert np.isfinite(membership).all()
+    assert np.allclose(membership.sum(axis=1), 1)
+    assert membership[0, 0] == 1
+    assert np.allclose(membership[1], [1 / 3] * 3)
+    assert np.allclose(membership[2], [0.5, 0.5, 0])

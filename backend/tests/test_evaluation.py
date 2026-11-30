@@ -61,3 +61,19 @@ def test_aswc_three_clusters_no_accumulation_bug():
     assert compute_vrc(X, labels, 3) > 1000.0
     assert compute_pbm(X, labels, 3) > 100.0
     assert compute_dbi(X, labels, 3) < 0.05
+
+
+def test_vectorized_simplified_silhouette_matches_independent_pointwise_formula():
+    X = np.random.default_rng(13).normal(size=(37, 5))
+    labels = np.array([0] * 12 + [2] * 12 + [3] * 12 + [5])  # Missing clusters and one singleton.
+    ids = np.unique(labels)
+    centers = {cid: X[labels == cid].mean(axis=0) for cid in ids}
+    expected = []
+    for point, cid in zip(X, labels):
+        if np.sum(labels == cid) == 1:
+            expected.append((0, 0))
+            continue
+        a = np.linalg.norm(point - centers[cid])
+        b = min(np.linalg.norm(point - centers[other]) for other in ids if other != cid)
+        expected.append(((b - a) / max(a, b), b / (a + 1e-6)))
+    assert np.allclose(compute_simplified_silhouettes(X, labels, 6), np.mean(expected, axis=0))

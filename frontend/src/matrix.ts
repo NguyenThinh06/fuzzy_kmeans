@@ -37,7 +37,7 @@ export function matrixToEntries(matrix: string[][], n: number, k: number): UBarE
 // RFC-style quoted fields, also accepting semicolon CSV and tab-separated Excel data.
 export function parseDelimited(text: string): string[][] {
   const source = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
-  const firstLine = source.split("\n")[0] ?? "";
+  const firstLine = source.split("\n").find((line) => line.trim()) ?? "";
   const delimiter = firstLine.includes("\t") ? "\t" : firstLine.includes(";") ? ";" : ",";
   const rows: string[][] = [];
   let row: string[] = [], cell = "", quoted = false, closed = false;
