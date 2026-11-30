@@ -21,6 +21,9 @@ async function requestJson<T>(url: string, options?: RequestInit): Promise<T> {
     } catch {
       // keep fallback detail
     }
+    if (res.status === 405 && url.startsWith("/api/datasets/")) {
+      detail = "Backend đang chạy phiên bản cũ hoặc sai máy chủ API. Khởi động lại backend của project rồi nhập lại file.";
+    }
     throw new Error(detail);
   }
   return res.json() as Promise<T>;

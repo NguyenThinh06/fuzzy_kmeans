@@ -7,6 +7,8 @@ const dataDialog = (page: Page) => page.getByRole("dialog", { name: "Dữ liệu
 async function load(page: Page, matrix = true) {
   await page.goto("/");
   await expect(page.getByLabel("Số cụm (k)")).toHaveValue("3");
+  await expect(page.getByRole("button", { name: "Tải CSV", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Công thức & Chỉ số", exact: true })).toHaveCount(0);
   if (matrix) await openMatrix(page);
 }
 async function openMatrix(page: Page) { await page.getByRole("button", { name: /^Ma trận bán giám sát Ū/ }).click(); }

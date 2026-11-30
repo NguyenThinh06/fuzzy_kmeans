@@ -1,12 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
-  BookOpen,
   ChevronLeft,
   ChevronRight,
   Crosshair,
   Eraser,
-  FileSpreadsheet,
   MousePointer,
   Pause,
   Play,
@@ -30,7 +28,6 @@ import { AlgorithmParamsPanel } from "./components/AlgorithmParamsPanel";
 import { CsvModal } from "./components/CsvModal";
 import { LineChartSvg } from "./components/LineChartSvg";
 import { ScatterCanvas } from "./components/ScatterCanvas";
-import { TheoryDrawer } from "./components/TheoryDrawer";
 import { MatrixEditor } from "./components/MatrixEditor";
 import { ResultsTable, DEFAULT_RESULTS_VIEW } from "./components/ResultsTable";
 import { WorkspaceDialog } from "./components/WorkspaceDialog";
@@ -130,7 +127,6 @@ export function App() {
   const [showPointIds, setShowPointIds] = useState(true);
 
   // Drawer & Modals & Inspector subtab
-  const [theoryOpen, setTheoryOpen] = useState(false);
   const [csvOpen, setCsvOpen] = useState(false);
   const [inspectorTab, setInspectorTab] = useState<InspectorSubTab>("point");
 
@@ -497,14 +493,6 @@ export function App() {
             <button type="button" className="data-button" disabled={!dataset || dataset.points_raw.length < 2 || sessionLoading} onClick={saveWorkspace}><Save size={15} />Lưu phiên</button>
             <button type="button" className="data-button" disabled={sessionLoading} onClick={() => sessionInput.current?.click()}><FolderOpen size={15} />{sessionLoading ? "Đang mở phiên…" : "Mở phiên"}</button>
             <input ref={sessionInput} type="file" accept=".json" aria-label="File phiên làm việc" className="sr-only" onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) void loadWorkspace(file); }} />
-          <button
-            type="button"
-            onClick={() => setTheoryOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3.5 py-1.5 text-[13px] font-medium text-slate-700 hover:bg-slate-50"
-          >
-            <BookOpen className="h-4 w-4 text-blue-700" />
-            Công thức &amp; Chỉ số
-          </button>
           </div>
         </div>
       </header>
@@ -529,14 +517,6 @@ export function App() {
                   Dữ liệu &amp; Khởi tạo
                 </h2>
                 <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setCsvOpen(true)}
-                    className="inline-flex items-center gap-1 whitespace-nowrap rounded border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                  >
-                    <FileSpreadsheet className="h-3.5 w-3.5" />
-                    Tải CSV
-                  </button>
                   <button
                     type="button"
                     onClick={handleCreateBlank2d}
@@ -1559,7 +1539,6 @@ export function App() {
         </div>
       </WorkspaceDialog>
 
-      <TheoryDrawer open={theoryOpen} onClose={() => setTheoryOpen(false)} />
       <CsvModal
         open={csvOpen}
         onClose={() => setCsvOpen(false)}
