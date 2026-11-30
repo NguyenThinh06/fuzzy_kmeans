@@ -429,7 +429,7 @@ export function App() {
       const saved = parseSession(await file.text());
       const restored = await validateDataset({ points: saved.dataset.points_raw, true_labels: saved.dataset.true_labels, feature_names: saved.dataset.feature_names, name: saved.dataset.name });
       if (revision !== configRevision.current) return;
-      applyImportedDataset(restored);
+      applyImportedDataset({ ...restored, source_table: saved.dataset.source_table });
       setAlgorithm(saved.algorithm); setNClusters(saved.nClusters); setScaleMode(saved.scaleMode); setInitMethod(saved.initMethod); setSeed(saved.seed); setParams(saved.params);
       setCustomCenters2d(saved.customCenters2d); setConstraints(saved.constraints); setMatrixDraft(saved.matrixDraft); setDataDraft(saved.dataDraft);
       if (saved.autoSettings) { setAutoMode(saved.autoSettings.mode); setAutoRate(saved.autoSettings.rate); setAutoConf(saved.autoSettings.confidence); setAutoMislabel(saved.autoSettings.mislabel); }

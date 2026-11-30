@@ -61,10 +61,11 @@ export function ResultsTable({ dataset, simulation, currentStep, constraints, se
           <p className="mt-1 text-xs text-slate-600">
             {snapshot ? `${simulation?.algorithm} · Vòng ${snapshot.iteration}${followPlayback ? " đang xem" : " cuối cùng"}. Chọn ID để soi điểm trên đồ thị.` : "Dữ liệu gốc đang tải sẵn. Chạy mô phỏng để xem cụm và độ thuộc U."}
           </p>
+          {!!dataset.source_table?.ignored_columns.length && <p className="mt-1 text-xs text-slate-600">Đang bỏ qua {dataset.source_table.ignored_columns.length} thuộc tính. Mở Chỉnh sửa dữ liệu để bật lại; bảng kết quả chỉ hiển thị thuộc tính dùng để phân cụm.</p>}
         </div>
         <div className="flex flex-wrap gap-2"><button type="button" className="data-button" disabled={selectedPoint === null} onClick={onViewPoint}>Xem trên đồ thị</button><button type="button" className="data-button" onClick={() => downloadCsv(`${dataset.dataset_id}-du-lieu.csv`, toCsv([
-          [...dataset.feature_names, ...(dataset.true_labels ? ["true_label"] : [])],
-          ...dataset.points_raw.map((row, i) => [...row, ...(dataset.true_labels ? [dataset.true_labels[i]] : [])]),
+          [...(dataset.source_table?.feature_names ?? dataset.feature_names), ...(dataset.true_labels ? ["true_label"] : [])],
+          ...(dataset.source_table?.points ?? dataset.points_raw).map((row, i) => [...row.map((cell, c) => typeof cell === "string" && !dataset.source_table?.ignored_columns.includes(c) ? Number(cell) : cell), ...(dataset.true_labels ? [dataset.true_labels[i]] : [])]),
         ]))}><Download size={14} />Tải dữ liệu CSV</button><button type="button" className="data-button" disabled={!snapshot} onClick={exportResults}><Download size={14} /> Tải kết quả CSV</button></div>
       </div>
       <div className="flex flex-wrap items-center gap-4 border-t border-slate-100 px-4 py-3 text-xs">

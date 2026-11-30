@@ -37,6 +37,13 @@ export interface DatasetData {
   true_labels: string[] | null;
   true_label_indices: number[] | null;
   preset_constraints?: Record<string, UBarEntry[]> | null;
+  source_table?: SourceTable;
+}
+
+export interface SourceTable {
+  feature_names: string[];
+  points: string[][];
+  ignored_columns: number[];
 }
 
 export interface ConstraintState {

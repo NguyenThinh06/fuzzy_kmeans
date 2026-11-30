@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { dataToDraft, parseSession, validateDataDraft, type WorkspaceSession } from "../src/workspace";
+import { activeDataColumns, dataToDraft, parseSession, validateDataDraft, type WorkspaceSession } from "../src/workspace";
 
 function sample(): WorkspaceSession {
   return {
@@ -41,3 +41,39 @@ for (const [name, change] of [
     expect(() => parseSession(JSON.stringify(session))).toThrow();
   });
 }
+
+test("ignored columns survive session files and can retain non-numeric source values", () => {
+  const session = sample();
+  session.dataset.source_table = {
+    feature_names: ["x", "unused", "y"],
+    points: [["1", "keep this", "2"], ["3", "", "4"]], ignored_columns: [1],
+  };
+  const draft = dataToDraft(session.dataset);
+  expect(activeDataColumns(draft)).toEqual([0, 2]);
+  expect(validateDataDraft(draft)).toBe("");
+  expect(parseSession(JSON.stringify(session)).dataset.source_table).toEqual(session.dataset.source_table);
+  draft.ignoredColumns = [];
+  expect(validateDataDraft(draft)).toContain("cột 2");
+});
+
+test("session permits a draft with deleted columns while keeping applied data unchanged", () => {
+  const session = sample();
+  session.dataDraft = { ...dataToDraft(session.dataset), featureNames: ["x"], points: [["1"], ["3"]] };
+  expect(parseSession(JSON.stringify(session)).dataDraft?.featureNames).toEqual(["x"]);
+  expect(session.dataset.feature_names).toEqual(["x", "y"]);
+});
+
+test("session rejects inconsistent source columns instead of changing simulation inputs", () => {
+  const session = sample();
+  session.dataset.source_table = { feature_names: ["x", "unused", "y"], points: [["999", "z", "2"], ["3", "z", "4"]], ignored_columns: [1] };
+  expect(() => parseSession(JSON.stringify(session))).toThrow("không hợp lệ");
+  session.dataset.source_table.points[0][0] = "1";
+  session.dataset.source_table.ignored_columns = [1, 1];
+  expect(() => parseSession(JSON.stringify(session))).toThrow("không hợp lệ");
+});
+
+test("draft validation blocks dropping every feature", () => {
+  const draft = dataToDraft(sample().dataset);
+  draft.ignoredColumns = [0, 1];
+  expect(validateDataDraft(draft)).toContain("ít nhất 1 thuộc tính");
+});
