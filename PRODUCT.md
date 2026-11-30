@@ -34,6 +34,8 @@ Chạy cục bộ với backend cổng 8000 và frontend cổng 5173. Nền tả
 - Sinh sàn độ thuộc từ nhãn thật, chọn theo phân tầng hoặc điểm biên; hỗ trợ tỷ lệ 0% để trở về không giám sát.
 - Sáu bộ dữ liệu UCI trong danh sách chọn (mặc định Iris), CSV tùy chỉnh, vẽ điểm 2D, chuẩn hóa và PCA 2D cho dữ liệu nhiều chiều.
 - Chỉ số nội bộ/ngoại bộ và ma trận nhầm lẫn của phiên mô phỏng.
+- Bảng kết quả từng điểm: thuộc tính gốc, nhãn thật, cụm được gán, độ thuộc U và ràng buộc Ū; lọc, phân trang, xuất CSV và chọn điểm trên đồ thị.
+- Ma trận bán giám sát Ū nhập tay, dán từ Excel, import/export CSV và tải mẫu theo số cụm; kiểm tra tổng mỗi hàng ≤ 1, đồng bộ với gán trên đồ thị và sinh tự động.
 
 ## Evidence on Hand
 

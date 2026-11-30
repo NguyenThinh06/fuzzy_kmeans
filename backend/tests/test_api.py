@@ -96,3 +96,38 @@ def test_parse_csv_endpoint():
     assert body["n_features"] == 2
     assert body["suggested_k"] == 2
     assert body["true_labels"] == ["A", "A", "B", "B"]
+
+
+def test_multiple_supervision_floors_on_one_point_are_preserved():
+    entries = [
+        {"point_index": 0, "cluster_index": 0, "value": 0.35},
+        {"point_index": 0, "cluster_index": 1, "value": 0.25},
+        {"point_index": 1, "cluster_index": 0, "value": 1.0},
+    ]
+    response = client.post("/api/simulate", json={
+        "dataset_id": "iris", "n_clusters": 3, "scale_mode": "minmax",
+        "constraints": {"u_bar_entries": entries},
+    })
+    assert response.status_code == 200, response.text
+    for snapshot in response.json()["snapshots"]:
+        membership = np.array(snapshot["membership"])
+        assert membership[0, 0] >= 0.35 - 1e-5
+        assert membership[0, 1] >= 0.25 - 1e-5
+        assert membership[1, 0] == 1.0
+        assert np.allclose(membership.sum(axis=1), 1, atol=2e-5)
+        assert snapshot["constraint_stats"]["u_bar_total"] == 2  # Number of supervised points.
+
+
+@pytest.mark.parametrize("entries, status", [
+    ([{"point_index": 0, "cluster_index": 0, "value": 0.4}] * 2, 400),
+    ([{"point_index": 0, "cluster_index": 0, "value": 0.8}, {"point_index": 0, "cluster_index": 1, "value": 0.3}], 400),
+    ([{"point_index": 0, "cluster_index": 3, "value": 0.2}], 400),
+    ([{"point_index": 150, "cluster_index": 0, "value": 0.2}], 400),
+    ([{"point_index": 0, "cluster_index": 0, "value": -0.1}], 422),
+    ([{"point_index": 0, "cluster_index": 0, "value": 1.1}], 422),
+])
+def test_reject_invalid_imported_supervision_entries(entries, status):
+    response = client.post("/api/simulate", json={
+        "dataset_id": "iris", "n_clusters": 3, "constraints": {"u_bar_entries": entries},
+    })
+    assert response.status_code == status

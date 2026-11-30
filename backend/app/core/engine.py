@@ -28,10 +28,14 @@ ALGORITHM_META = [
 
 def build_constraint_spec(n_samples, n_clusters, u_bar_entries=None):
     u_bar = np.zeros((n_samples, n_clusters), dtype=float)
+    seen = set()
     for entry in u_bar_entries or []:
         point, cluster, value = int(entry["point_index"]), int(entry["cluster_index"]), float(entry["value"])
         if not (0 <= point < n_samples and 0 <= cluster < n_clusters):
             raise ValueError("Chỉ số điểm hoặc cụm trong ràng buộc không hợp lệ.")
+        if (point, cluster) in seen:
+            raise ValueError(f"Ràng buộc trùng tại điểm #{point + 1}, cụm {cluster + 1}.")
+        seen.add((point, cluster))
         u_bar[point, cluster] = value
     return ConstraintSpec(u_bar=_validate_u_bar(u_bar, n_samples, n_clusters))
 

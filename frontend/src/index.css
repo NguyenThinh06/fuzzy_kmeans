@@ -66,3 +66,30 @@ body,
 input[type="range"] {
   accent-color: var(--accent);
 }
+
+.data-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  padding: 0.45rem 0.7rem;
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+.data-button:hover:not(:disabled) { background: var(--bg-subtle); }
+.data-button:disabled { opacity: 0.5; cursor: not-allowed; }
+.data-input { border: 1px solid var(--border-strong); border-radius: 4px; padding: 0.35rem 0.5rem; background: white; color: var(--text-primary); }
+.data-table { width: 100%; border-collapse: separate; border-spacing: 0; text-align: left; font-size: 0.8rem; }
+.data-table th, .data-table td { padding: 0.55rem 0.8rem; white-space: nowrap; border-bottom: 1px solid var(--border-subtle); }
+.data-table thead th { position: sticky; top: 0; z-index: 10; background: var(--bg-subtle); font-weight: 600; }
+.data-table tbody tr { background-color: white; }
+.data-table tbody tr.bg-blue-50 { background-color: var(--accent-soft); }
+button:focus-visible, input:focus-visible, select:focus-visible, [tabindex="0"]:focus-visible, a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

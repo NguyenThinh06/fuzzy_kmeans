@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   BookOpen,
@@ -28,6 +28,9 @@ import { CsvModal } from "./components/CsvModal";
 import { LineChartSvg } from "./components/LineChartSvg";
 import { ScatterCanvas } from "./components/ScatterCanvas";
 import { TheoryDrawer } from "./components/TheoryDrawer";
+import { MatrixEditor } from "./components/MatrixEditor";
+import { ResultsTable } from "./components/ResultsTable";
+import { entriesToMatrix, matrixToEntries } from "./matrix";
 import {
   AlgorithmId,
   AlgorithmMeta,
@@ -69,6 +72,14 @@ export function App() {
 
   // Ràng buộc
   const [constraints, setConstraints] = useState<ConstraintState>(EMPTY_CONSTRAINTS);
+  const [matrixDirty, setMatrixDirty] = useState(false);
+  const [autoLoading, setAutoLoading] = useState(false);
+  const configRevision = useRef(0);
+  const draftRevision = useRef(0);
+  const handleMatrixDirtyChange = useCallback((dirty: boolean) => {
+    draftRevision.current += 1;
+    setMatrixDirty(dirty);
+  }, []);
   const [brushCluster, setBrushCluster] = useState(0);
   const [brushUBar, setBrushUBar] = useState(0.6);
 
@@ -141,10 +152,11 @@ export function App() {
 
   // A changed configuration needs a fresh run before showing results.
   useEffect(() => {
+    configRevision.current += 1;
     setSimulation(null);
     setIsPlaying(false);
     setCurrentStep(0);
-  }, [algorithm, constraints, params, nClusters, scaleMode, initMethod, seed, customCenters2d]);
+  }, [algorithm, constraints, params, nClusters, scaleMode, initMethod, seed, customCenters2d, dataset]);
 
   const loadDatasetById = async (id: string) => {
     setErrorMsg(null);
@@ -165,6 +177,7 @@ export function App() {
       setScaleMode(ds.is_2d_native ? "none" : "minmax");
       setShowPointIds(ds.n_samples <= 50);
       setConstraints(EMPTY_CONSTRAINTS);
+      setMatrixDirty(false);
       setSelectedPoint(0);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Không tải được dữ liệu.");
@@ -193,6 +206,7 @@ export function App() {
     setDataset(blank);
     setSelectedDatasetId("custom");
     setConstraints(EMPTY_CONSTRAINTS);
+    setMatrixDirty(false);
     setSimulation(null);
     setCustomCenters2d([]);
     setSelectedPoint(null);
@@ -201,6 +215,10 @@ export function App() {
   };
 
   const handleRunSimulation = async (autoPlay = true) => {
+    if (matrixDirty) {
+      setErrorMsg("Hãy áp dụng ma trận hoặc hủy chỉnh sửa trước khi chạy mô phỏng.");
+      return;
+    }
     if (!dataset || dataset.points_raw.length < nClusters) {
       setErrorMsg(`Cần ít nhất ${nClusters} điểm dữ liệu để chạy phân cụm.`);
       return;
@@ -215,6 +233,7 @@ export function App() {
     setSimLoading(true);
     setErrorMsg(null);
     setIsPlaying(false);
+    const revision = configRevision.current;
     try {
       const res = await runSimulationApi({
         dataset,
@@ -227,6 +246,7 @@ export function App() {
         params,
         constraints,
       });
+      if (revision !== configRevision.current) return;
       setSimulation(res);
       if (autoPlay && res.snapshots.length > 1) {
         setCurrentStep(0);
@@ -235,7 +255,7 @@ export function App() {
         setCurrentStep(Math.max(0, res.snapshots.length - 1));
       }
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Lỗi khi chạy mô phỏng.");
+      if (revision === configRevision.current) setErrorMsg(err instanceof Error ? err.message : "Lỗi khi chạy mô phỏng.");
     } finally {
       setSimLoading(false);
     }
@@ -243,7 +263,11 @@ export function App() {
 
   const handleAutoGenerateConstraints = async () => {
     if (!dataset) return;
+    if (matrixDirty && !window.confirm("Sinh tự động sẽ thay bản nháp ma trận chưa áp dụng. Bạn muốn tiếp tục?")) return;
     setErrorMsg(null);
+    setAutoLoading(true);
+    const revision = configRevision.current;
+    const draftVersion = draftRevision.current;
     try {
       const res = await generateAutoConstraintsApi({
         dataset,
@@ -255,22 +279,30 @@ export function App() {
         mislabel_rate: autoMislabel,
         seed,
       });
+      if (revision !== configRevision.current || draftVersion !== draftRevision.current) return;
       setConstraints({
         u_bar_entries: res.u_bar_entries,
       });
       setInspectorTab("constraints");
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Không thể sinh ràng buộc mẫu.");
+      if (revision === configRevision.current) setErrorMsg(err instanceof Error ? err.message : "Không thể sinh ràng buộc mẫu.");
+    } finally {
+      setAutoLoading(false);
     }
   };
 
   const upsertUBar = (pointIdx: number, clusterIdx: number, val: number) => {
-    setConstraints((prev) => ({
-      u_bar_entries: [
-        ...prev.u_bar_entries.filter((entry) => entry.point_index !== pointIdx),
-        ...(val > 0 ? [{ point_index: pointIdx, cluster_index: clusterIdx, value: val }] : []),
-      ],
-    }));
+    if (!dataset) return;
+    if (matrixDirty && !window.confirm("Gán trên đồ thị sẽ thay bản nháp ma trận chưa áp dụng. Bạn muốn tiếp tục?")) return;
+    const next = [
+      ...constraints.u_bar_entries.filter((entry) => entry.point_index !== pointIdx || entry.cluster_index !== clusterIdx),
+      ...(val !== 0 ? [{ point_index: pointIdx, cluster_index: clusterIdx, value: val }] : []),
+    ];
+    try {
+      matrixToEntries(entriesToMatrix(next, dataset.points_raw.length, nClusters), dataset.points_raw.length, nClusters);
+      setConstraints({ u_bar_entries: next });
+      setErrorMsg(null);
+    } catch (error) { setErrorMsg((error as Error).message); }
   };
 
   const handlePointClick = (idx: number) => {
@@ -337,7 +369,7 @@ export function App() {
   }, [datasetsMeta]);
 
   const selectedPointUBar = constraints.u_bar_entries.find(
-    (e) => e.point_index === selectedPoint
+    (e) => e.point_index === selectedPoint && e.cluster_index === brushCluster
   );
 
   return (
@@ -427,6 +459,7 @@ export function App() {
               </div>
 
               <select
+                aria-label="Bộ dữ liệu"
                 value={selectedDatasetId}
                 onChange={(e) => loadDatasetById(e.target.value)}
                 className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-[13px] font-medium text-slate-900"
@@ -460,11 +493,16 @@ export function App() {
                     type="number"
                     min={2}
                     max={15}
+                    aria-label="Số cụm (k)"
                     value={nClusters}
                     onChange={(e) => {
                       const nextK = Math.max(2, Math.min(15, Number(e.target.value)));
+                      if (!Number.isInteger(nextK) || nextK === nClusters) return;
+                      if ((constraints.u_bar_entries.length || matrixDirty) && !window.confirm("Đổi số cụm sẽ xóa ma trận bán giám sát và bản nháp hiện tại. Bạn muốn tiếp tục?")) return;
                       setNClusters(nextK);
-                      setConstraints((current) => ({u_bar_entries: current.u_bar_entries.filter((entry) => entry.cluster_index < nextK)}));
+                      setConstraints(EMPTY_CONSTRAINTS);
+                      setMatrixDirty(false);
+                      setCustomCenters2d([]);
                       setSimulation(null);
                       setIsPlaying(false);
                       if (brushCluster >= nextK) setBrushCluster(0);
@@ -555,6 +593,7 @@ export function App() {
               </label>
               <select
                 id="algorithm"
+                aria-label="Thuật toán"
                 value={algorithm}
                 disabled={simLoading}
                 onChange={(event) => {
@@ -563,6 +602,7 @@ export function App() {
                   setIsPlaying(false);
                   setCurrentStep(0);
                   setToolMode("inspect");
+                  setMatrixDirty(false);
                   setInspectorTab("point");
                   if (event.target.value === "KMeans") setConstraints(EMPTY_CONSTRAINTS);
                 }}
@@ -593,13 +633,14 @@ export function App() {
 
               <button
                 type="button"
-                disabled={simLoading || !dataset}
+                disabled={simLoading || autoLoading || !dataset || matrixDirty}
                 onClick={() => handleRunSimulation(true)}
                 className="flex w-full items-center justify-center gap-2 rounded-md bg-blue-700 px-4 py-2.5 text-[13px] font-semibold text-white shadow-xs hover:bg-blue-800 disabled:opacity-50"
               >
                 <Play className="h-4 w-4" />
                 {simLoading ? "Đang tính toán..." : "Chạy mô phỏng từng bước"}
               </button>
+              {matrixDirty && <p role="status" className="text-xs text-amber-800">Ma trận có bản nháp. Áp dụng hoặc hủy chỉnh sửa trước khi chạy.</p>}
             </section>
 
             {/* Thiết lập sàn độ thuộc cho sSFCM */}
@@ -607,7 +648,7 @@ export function App() {
             <section className="rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs space-y-2.5">
               <div className="flex items-center justify-between">
                 <h2 className="text-[13px] font-bold uppercase tracking-wide text-slate-800">
-                  Thiết lập Ràng buộc
+                  Sinh ràng buộc tự động
                 </h2>
                 <button
                   type="button"
@@ -624,6 +665,7 @@ export function App() {
 
               {dataset?.true_label_indices ? (
                 <div className="space-y-2.5 text-[13px]">
+                  <p className="text-xs text-slate-600">Dùng nhãn thật để tạo ràng buộc thử nghiệm. Các giá trị sẽ xuất hiện trong ma trận Ū bên dưới.</p>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
                       <label className="mb-1 block text-xs font-medium text-slate-600">
@@ -682,11 +724,12 @@ export function App() {
 
                   <button
                     type="button"
+                    disabled={autoLoading || simLoading}
                     onClick={handleAutoGenerateConstraints}
                     className="flex w-full items-center justify-center gap-1.5 rounded-md border border-slate-300 bg-slate-50 px-3 py-2 text-[13px] font-medium text-slate-800 hover:bg-slate-100"
                   >
                     <Sparkles className="h-4 w-4 text-amber-600" />
-                    Sinh ràng buộc tự động
+                    {autoLoading ? "Đang sinh ràng buộc…" : "Sinh ràng buộc tự động"}
                   </button>
                 </div>
               ) : (
@@ -695,6 +738,7 @@ export function App() {
                   <span className="font-semibold">sàn độ thuộc ū</span> bằng tay.
                 </p>
               )}
+              <a href="#supervision-matrix" className="data-button w-full">Nhập / import ma trận bán giám sát Ū</a>
             </section>
             )}
           </aside>
@@ -1211,15 +1255,11 @@ export function App() {
                           </div>
                           <div className="flex items-center gap-2">
                             <select
-                              value={selectedPointUBar?.cluster_index ?? brushCluster}
+                              aria-label="Cụm sửa ràng buộc"
+                              value={brushCluster}
                               onChange={(e) => {
                                 const cIdx = Number(e.target.value);
                                 setBrushCluster(cIdx);
-                                upsertUBar(
-                                  selectedPoint,
-                                  cIdx,
-                                  selectedPointUBar?.value ?? brushUBar
-                                );
                               }}
                               className="rounded border border-slate-300 bg-white px-2 py-1 text-xs"
                             >
@@ -1234,11 +1274,12 @@ export function App() {
                               min={0}
                               max={1}
                               step={0.1}
+                              aria-label="Sàn độ thuộc của điểm đang chọn"
                               value={selectedPointUBar?.value ?? 0}
                               onChange={(e) =>
                                 upsertUBar(
                                   selectedPoint,
-                                  selectedPointUBar?.cluster_index ?? brushCluster,
+                                  brushCluster,
                                   Math.max(0, Math.min(1, Number(e.target.value)))
                                 )
                               }
@@ -1247,9 +1288,9 @@ export function App() {
                             {selectedPointUBar && (
                               <button
                                 type="button"
-                                onClick={() => upsertUBar(selectedPoint, 0, 0)}
+                                onClick={() => upsertUBar(selectedPoint, brushCluster, 0)}
                                 className="text-red-600 hover:text-red-700"
-                                title="Bỏ ràng buộc điểm này"
+                                title="Bỏ ràng buộc tại cụm đang chọn"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
                               </button>
@@ -1278,7 +1319,7 @@ export function App() {
                         <div className="space-y-1">
                           {constraints.u_bar_entries.map((e) => (
                             <div
-                              key={e.point_index}
+                              key={`${e.point_index}-${e.cluster_index}`}
                               className="flex items-center justify-between rounded bg-amber-50/70 px-2 py-1 font-mono-num text-[11px]"
                             >
                               <span>
@@ -1287,7 +1328,8 @@ export function App() {
                               </span>
                               <button
                                 type="button"
-                                onClick={() => upsertUBar(e.point_index, 0, 0)}
+                                onClick={() => upsertUBar(e.point_index, e.cluster_index, 0)}
+                                aria-label={`Xóa ràng buộc điểm ${e.point_index + 1}, cụm ${e.cluster_index + 1}`}
                                 className="text-red-600"
                               >
                                 <Trash2 className="h-3 w-3" />
@@ -1384,6 +1426,13 @@ export function App() {
           </aside>
         </main>
 
+      {dataset && <div className="space-y-4 px-2.5 pb-6">
+        <ResultsTable key={`${dataset.dataset_id}-${nClusters}-${algorithm}`} dataset={dataset} simulation={simulation} currentStep={currentStep}
+          constraints={constraints} selectedPoint={selectedPoint} onSelectPoint={(point) => { setSelectedPoint(point); setInspectorTab("point"); }} />
+        {algorithm === "sSFCM" && <MatrixEditor key={`${dataset.dataset_id}-${dataset.points_raw.length}-${nClusters}`} dataset={dataset} nClusters={nClusters}
+          constraints={constraints} onDirtyChange={handleMatrixDirtyChange} onApply={(next) => { setConstraints(next); setErrorMsg(null); }} />}
+      </div>}
+
       <TheoryDrawer open={theoryOpen} onClose={() => setTheoryOpen(false)} />
       <CsvModal
         open={csvOpen}
@@ -1399,6 +1448,7 @@ export function App() {
           setShowPointIds(loaded.n_samples <= 50);
           setScaleMode(loaded.is_2d_native ? "none" : "minmax");
           setConstraints(EMPTY_CONSTRAINTS);
+          setMatrixDirty(false);
           setSimulation(null);
         }}
       />

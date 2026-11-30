@@ -1,1 +1,0 @@
-{"root":["./src/app.tsx","./src/api.ts","./src/main.tsx","./src/types.ts","./src/components/algorithmparamspanel.tsx","./src/components/benchmarktab.tsx","./src/components/comparetab.tsx","./src/components/csvmodal.tsx","./src/components/linechartsvg.tsx","./src/components/scattercanvas.tsx","./src/components/theorydrawer.tsx"],"version":"5.9.3"}

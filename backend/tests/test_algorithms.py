@@ -4,6 +4,7 @@ from sklearn.cluster import KMeans
 
 from app.core.algorithms import ConstraintSpec, initialize_centers, run_kmeans, run_ssfcm
 from app.core.datasets import YASUNORI_20_POINTS
+from app.core.algorithms.base import compute_constraint_stats
 
 
 def test_kmeans_matches_sklearn_on_separated_clusters():
@@ -56,3 +57,20 @@ def test_invalid_floor_and_hard_fuzzifier_are_rejected():
         run_ssfcm(X, initial, ConstraintSpec(floor))
     with pytest.raises(ValueError):
         run_ssfcm(X, initial, m=1)
+
+
+def test_supervision_satisfaction_checks_all_floors_without_forcing_hard_label():
+    membership = np.array([[0.35, 0.25, 0.4], [0.1, 0.8, 0.1]])
+    constraints = ConstraintSpec(np.array([[0.3, 0.2, 0], [0.2, 0.6, 0]]))
+    stats = compute_constraint_stats(membership, np.argmax(membership, axis=1), constraints)
+    assert stats["u_bar_total"] == 2
+    assert stats["u_bar_satisfied"] == 1
+    assert stats["satisfaction_rate"] == 0.5
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), 1.1])
+def test_nonfinite_or_out_of_range_floor_is_rejected(value):
+    floor = np.zeros((20, 2))
+    floor[0, 0] = value
+    with pytest.raises(ValueError):
+        run_ssfcm(YASUNORI_20_POINTS, initialize_centers(YASUNORI_20_POINTS, 2), ConstraintSpec(floor))

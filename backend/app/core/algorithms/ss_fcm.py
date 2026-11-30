@@ -22,6 +22,8 @@ def _validate_u_bar(u_bar: Optional[np.ndarray], n: int, c: int) -> np.ndarray:
     arr = np.asarray(u_bar, dtype=float).copy()
     if arr.shape != (n, c):
         raise ValueError(f"Ma trận U_bar phải có kích thước ({n}, {c}), nhận được {arr.shape}.")
+    if not np.isfinite(arr).all() or np.any(arr > 1):
+        raise ValueError("Các giá trị độ thuộc giám sát u_bar phải là số hữu hạn không vượt quá 1.")
     if np.any(arr < -1e-9):
         raise ValueError("Các giá trị độ thuộc giám sát u_bar phải >= 0.")
     arr = np.clip(arr, 0.0, 1.0)

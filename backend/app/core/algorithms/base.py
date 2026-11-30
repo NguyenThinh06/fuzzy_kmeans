@@ -101,8 +101,7 @@ def compute_constraint_stats(U, hard_labels, constraints):
         for idx in np.flatnonzero(np.sum(constraints.u_bar, axis=1) > 1e-12):
             total += 1
             floor_ok = np.all(U[idx] >= constraints.u_bar[idx] - 1e-6)
-            target = int(np.argmax(constraints.u_bar[idx]))
-            satisfied += int(floor_ok and hard_labels[idx] == target)
+            satisfied += int(floor_ok)
     return {
         "total": total,
         "satisfied": satisfied,
