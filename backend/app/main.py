@@ -21,17 +21,12 @@ from .core.engine import (
     execute_algorithm,
     generate_auto_constraints,
     prepare_projection,
-    run_k_sweep,
-    run_sensitivity_sweep,
     serialize_simulation_result,
 )
 from .schemas import (
     AutoConstraintsRequest,
-    CompareRequest,
     CsvParseRequest,
     CustomDatasetPayload,
-    KSweepRequest,
-    SensitivityRequest,
     SimulateRequest,
 )
 
@@ -93,7 +88,6 @@ def _resolve_initial_centers(
     n_clusters: int,
     init_method: str,
     seed: int,
-    monitored_elements: dict[int, int],
     custom_centers_2d: Optional[list[list[float]]],
     scaler: Optional[object],
 ) -> np.ndarray:
@@ -111,7 +105,6 @@ def _resolve_initial_centers(
         n_clusters=n_clusters,
         method=init_method,
         seed=seed,
-        monitored_elements=monitored_elements,
         custom_centers=custom_work,
     )
 
@@ -198,11 +191,10 @@ def auto_constraints_endpoint(req: AutoConstraintsRequest) -> dict[str, Any]:
         return generate_auto_constraints(
             bundle,
             X_work,
+            n_clusters=req.n_clusters,
             mode=req.mode,
             supervised_rate=req.supervised_rate,
             u_bar_confidence=req.u_bar_confidence,
-            n_ml_pairs=req.n_ml_pairs,
-            n_cl_pairs=req.n_cl_pairs,
             mislabel_rate=req.mislabel_rate,
             seed=req.seed,
         )
@@ -215,22 +207,18 @@ def simulate_endpoint(req: SimulateRequest) -> dict[str, Any]:
     bundle = _resolve_dataset(req.dataset_id, req.custom_dataset, seed=req.seed)
     X_work, X_disp, scaler, pca = prepare_projection(bundle, req.scale_mode)
 
-    constraints = build_constraint_spec(
-        len(X_work),
-        req.n_clusters,
-        u_bar_entries=[e.model_dump() for e in req.constraints.u_bar_entries],
-        monitored_entries=[e.model_dump() for e in req.constraints.monitored_entries],
-        must_link=req.constraints.must_link,
-        cannot_link=req.constraints.cannot_link,
-    )
     try:
+        constraints = build_constraint_spec(
+            len(X_work),
+            req.n_clusters,
+            u_bar_entries=[e.model_dump() for e in req.constraints.u_bar_entries],
+        )
         V0 = _resolve_initial_centers(
             X_work,
             bundle,
             req.n_clusters,
             req.init_method,
             req.seed,
-            constraints.monitored_elements,
             req.custom_centers_2d,
             scaler,
         )
@@ -247,103 +235,3 @@ def simulate_endpoint(req: SimulateRequest) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     return serialize_simulation_result(res, bundle, X_disp, scaler, pca, V0)
-
-
-@app.post("/api/compare")
-def compare_endpoint(req: CompareRequest) -> dict[str, Any]:
-    bundle = _resolve_dataset(req.dataset_id, req.custom_dataset, seed=req.seed)
-    X_work, X_disp, scaler, pca = prepare_projection(bundle, req.scale_mode)
-    constraints = build_constraint_spec(
-        len(X_work),
-        req.n_clusters,
-        u_bar_entries=[e.model_dump() for e in req.constraints.u_bar_entries],
-        monitored_entries=[e.model_dump() for e in req.constraints.monitored_entries],
-        must_link=req.constraints.must_link,
-        cannot_link=req.constraints.cannot_link,
-    )
-    try:
-        V0 = _resolve_initial_centers(
-            X_work,
-            bundle,
-            req.n_clusters,
-            req.init_method,
-            req.seed,
-            constraints.monitored_elements,
-            None,
-            scaler,
-        )
-        runs = []
-        for alg in req.algorithms:
-            res = execute_algorithm(
-                alg,
-                X_work,
-                V0,
-                constraints,
-                req.params.model_dump(),
-                true_labels_idx=bundle.true_label_indices,
-                record_metrics_each_step=True,
-            )
-            runs.append(serialize_simulation_result(res, bundle, X_disp, scaler, pca, V0))
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-
-    return {
-        "dataset_id": bundle.dataset_id,
-        "dataset_name": bundle.name,
-        "n_clusters": req.n_clusters,
-        "runs": runs,
-    }
-
-
-@app.post("/api/k-sweep")
-def k_sweep_endpoint(req: KSweepRequest) -> dict[str, Any]:
-    bundle = _resolve_dataset(req.dataset_id, req.custom_dataset, seed=req.seed)
-    X_work, _, _, _ = prepare_projection(bundle, req.scale_mode)
-    constraints = build_constraint_spec(
-        len(X_work),
-        req.k_min,
-        must_link=req.constraints.must_link,
-        cannot_link=req.constraints.cannot_link,
-    )
-    try:
-        return run_k_sweep(
-            bundle,
-            X_work,
-            req.algorithm,
-            constraints,
-            req.params.model_dump(),
-            k_min=req.k_min,
-            k_max=req.k_max,
-            seed=req.seed,
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-
-
-@app.post("/api/sensitivity")
-def sensitivity_endpoint(req: SensitivityRequest) -> dict[str, Any]:
-    bundle = _resolve_dataset(req.dataset_id, req.custom_dataset, seed=req.seed)
-    X_work, _, _, _ = prepare_projection(bundle, req.scale_mode)
-    constraints = build_constraint_spec(
-        len(X_work),
-        req.n_clusters,
-        u_bar_entries=[e.model_dump() for e in req.constraints.u_bar_entries],
-        monitored_entries=[e.model_dump() for e in req.constraints.monitored_entries],
-        must_link=req.constraints.must_link,
-        cannot_link=req.constraints.cannot_link,
-    )
-    try:
-        return run_sensitivity_sweep(
-            bundle,
-            X_work,
-            req.algorithm,
-            req.n_clusters,
-            constraints,
-            req.params.model_dump(),
-            sweep_param=req.sweep_param,
-            sweep_values=req.sweep_values,
-            init_method=req.init_method,
-            seed=req.seed,
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc

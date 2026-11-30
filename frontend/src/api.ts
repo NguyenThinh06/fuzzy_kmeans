@@ -1,12 +1,10 @@
 import type {
+  AlgorithmId,
   AlgorithmMeta,
   AlgorithmParams,
-  CompareResponse,
   ConstraintState,
   DatasetData,
   DatasetMeta,
-  KSweepResponse,
-  SensitivityResponse,
   SimulationResponse,
 } from "./types";
 
@@ -75,8 +73,7 @@ export function generateAutoConstraintsApi(payload: {
   mode: "stratified" | "borderline";
   supervised_rate: number;
   u_bar_confidence: number;
-  n_ml_pairs: number;
-  n_cl_pairs: number;
+  n_clusters: number;
   mislabel_rate: number;
   seed: number;
 }): Promise<ConstraintState & { mislabelled_indices: number[] }> {
@@ -89,8 +86,7 @@ export function generateAutoConstraintsApi(payload: {
       mode: payload.mode,
       supervised_rate: payload.supervised_rate,
       u_bar_confidence: payload.u_bar_confidence,
-      n_ml_pairs: payload.n_ml_pairs,
-      n_cl_pairs: payload.n_cl_pairs,
+      n_clusters: payload.n_clusters,
       mislabel_rate: payload.mislabel_rate,
       seed: payload.seed,
     }),
@@ -99,7 +95,7 @@ export function generateAutoConstraintsApi(payload: {
 
 export function runSimulationApi(payload: {
   dataset: DatasetData;
-  algorithm: string;
+  algorithm: AlgorithmId;
   n_clusters: number;
   scale_mode: string;
   init_method: string;
@@ -119,88 +115,6 @@ export function runSimulationApi(payload: {
       init_method: payload.init_method,
       custom_centers_2d: payload.custom_centers_2d,
       seed: payload.seed,
-      params: payload.params,
-      constraints: payload.constraints,
-    }),
-  });
-}
-
-export function runCompareApi(payload: {
-  dataset: DatasetData;
-  algorithms: string[];
-  n_clusters: number;
-  scale_mode: string;
-  init_method: string;
-  seed: number;
-  params: AlgorithmParams;
-  constraints: ConstraintState;
-}): Promise<CompareResponse> {
-  return requestJson("/api/compare", {
-    method: "POST",
-    body: JSON.stringify({
-      dataset_id: payload.dataset.dataset_id,
-      custom_dataset: customDatasetBody(payload.dataset),
-      algorithms: payload.algorithms,
-      n_clusters: payload.n_clusters,
-      scale_mode: payload.scale_mode,
-      init_method: payload.init_method,
-      seed: payload.seed,
-      params: payload.params,
-      constraints: payload.constraints,
-    }),
-  });
-}
-
-export function runKSweepApi(payload: {
-  dataset: DatasetData;
-  algorithm: string;
-  scale_mode: string;
-  k_min: number;
-  k_max: number;
-  seed: number;
-  params: AlgorithmParams;
-  constraints: ConstraintState;
-}): Promise<KSweepResponse> {
-  return requestJson("/api/k-sweep", {
-    method: "POST",
-    body: JSON.stringify({
-      dataset_id: payload.dataset.dataset_id,
-      custom_dataset: customDatasetBody(payload.dataset),
-      algorithm: payload.algorithm,
-      scale_mode: payload.scale_mode,
-      k_min: payload.k_min,
-      k_max: payload.k_max,
-      seed: payload.seed,
-      params: payload.params,
-      constraints: payload.constraints,
-    }),
-  });
-}
-
-export function runSensitivityApi(payload: {
-  dataset: DatasetData;
-  algorithm: string;
-  n_clusters: number;
-  scale_mode: string;
-  init_method: string;
-  seed: number;
-  sweep_param: string;
-  sweep_values: number[];
-  params: AlgorithmParams;
-  constraints: ConstraintState;
-}): Promise<SensitivityResponse> {
-  return requestJson("/api/sensitivity", {
-    method: "POST",
-    body: JSON.stringify({
-      dataset_id: payload.dataset.dataset_id,
-      custom_dataset: customDatasetBody(payload.dataset),
-      algorithm: payload.algorithm,
-      n_clusters: payload.n_clusters,
-      scale_mode: payload.scale_mode,
-      init_method: payload.init_method,
-      seed: payload.seed,
-      sweep_param: payload.sweep_param,
-      sweep_values: payload.sweep_values,
       params: payload.params,
       constraints: payload.constraints,
     }),

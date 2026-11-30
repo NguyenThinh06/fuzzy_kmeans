@@ -7,18 +7,14 @@ import {
   Crosshair,
   Eraser,
   FileSpreadsheet,
-  GitBranch,
-  Link2,
   MousePointer,
   Pause,
   Play,
   PlusCircle,
   SkipBack,
   SkipForward,
-  Sliders,
   Sparkles,
   Trash2,
-  Unlink2,
 } from "lucide-react";
 import {
   fetchDataset,
@@ -28,13 +24,12 @@ import {
   runSimulationApi,
 } from "./api";
 import { AlgorithmParamsPanel } from "./components/AlgorithmParamsPanel";
-import { BenchmarkTab } from "./components/BenchmarkTab";
-import { CompareTab } from "./components/CompareTab";
 import { CsvModal } from "./components/CsvModal";
 import { LineChartSvg } from "./components/LineChartSvg";
 import { ScatterCanvas } from "./components/ScatterCanvas";
 import { TheoryDrawer } from "./components/TheoryDrawer";
 import {
+  AlgorithmId,
   AlgorithmMeta,
   AlgorithmParams,
   CanvasToolMode,
@@ -47,40 +42,25 @@ import {
 
 const EMPTY_CONSTRAINTS: ConstraintState = {
   u_bar_entries: [],
-  monitored_entries: [],
-  must_link: [],
-  cannot_link: [],
 };
 
 const DEFAULT_PARAMS: AlgorithmParams = {
   m: 2.0,
-  mL: 1.5,
-  mU: 4.0,
-  alpha: 0.7,
-  lam: 0.05,
-  M: 2.0,
-  M1: 4.0,
-  auto_M1: false,
-  ml_weight: 2.0,
-  cl_weight: 2.0,
-  include_u_bar_in_pc: false,
   max_iter: 100,
   epsilon: 1e-5,
 };
 
-type MainTab = "simulate" | "compare" | "benchmark";
 type InspectorSubTab = "point" | "constraints" | "centers";
 
 export function App() {
-  const [activeTab, setActiveTab] = useState<MainTab>("simulate");
   const [apiOk, setApiOk] = useState<boolean | null>(null);
   const [datasetsMeta, setDatasetsMeta] = useState<DatasetMeta[]>([]);
   const [algorithmsMeta, setAlgorithmsMeta] = useState<AlgorithmMeta[]>([]);
 
   // Cấu hình dữ liệu & mô phỏng
-  const [selectedDatasetId, setSelectedDatasetId] = useState("yasunori_2009");
+  const [selectedDatasetId, setSelectedDatasetId] = useState("iris");
   const [dataset, setDataset] = useState<DatasetData | null>(null);
-  const [algorithm, setAlgorithm] = useState("sSFCM");
+  const [algorithm, setAlgorithm] = useState<AlgorithmId>("sSFCM");
   const [nClusters, setNClusters] = useState(2);
   const [scaleMode, setScaleMode] = useState("none");
   const [initMethod, setInitMethod] = useState("kmeans++");
@@ -96,8 +76,6 @@ export function App() {
   const [autoMode, setAutoMode] = useState<"stratified" | "borderline">("borderline");
   const [autoRate, setAutoRate] = useState(20);
   const [autoConf, setAutoConf] = useState(0.7);
-  const [autoMlCount, setAutoMlCount] = useState(6);
-  const [autoClCount, setAutoClCount] = useState(6);
   const [autoMislabel, setAutoMislabel] = useState(0);
 
   // Trạng thái chạy & Playback
@@ -110,12 +88,10 @@ export function App() {
 
   // Tương tác trên Canvas
   const [toolMode, setToolMode] = useState<CanvasToolMode>("inspect");
-  const [selectedPoint, setSelectedPoint] = useState<number | null>(8);
-  const [pendingPairStart, setPendingPairStart] = useState<number | null>(null);
+  const [selectedPoint, setSelectedPoint] = useState<number | null>(0);
   const [customCenters2d, setCustomCenters2d] = useState<number[][]>([]);
   const [showTrajectories, setShowTrajectories] = useState(true);
   const [showContour, setShowContour] = useState(true);
-  const [showPairwise, setShowPairwise] = useState(true);
   const [showPointIds, setShowPointIds] = useState(true);
 
   // Drawer & Modals & Inspector subtab
@@ -134,7 +110,7 @@ export function App() {
         if (!mounted) return;
         setDatasetsMeta(meta.datasets);
         setAlgorithmsMeta(meta.algorithms);
-        await loadDatasetById("yasunori_2009", true);
+        await loadDatasetById("iris");
       } catch {
         if (mounted) {
           setApiOk(false);
@@ -163,7 +139,14 @@ export function App() {
     return () => window.clearInterval(timer);
   }, [isPlaying, simulation, playSpeedMs]);
 
-  const loadDatasetById = async (id: string, applyYasunoriDemo = false) => {
+  // A changed configuration needs a fresh run before showing results.
+  useEffect(() => {
+    setSimulation(null);
+    setIsPlaying(false);
+    setCurrentStep(0);
+  }, [algorithm, constraints, params, nClusters, scaleMode, initMethod, seed, customCenters2d]);
+
+  const loadDatasetById = async (id: string) => {
     setErrorMsg(null);
     setIsPlaying(false);
     try {
@@ -171,56 +154,18 @@ export function App() {
       setDataset(ds);
       setSelectedDatasetId(id);
       setNClusters(ds.suggested_k);
+      setInitMethod("kmeans++");
+      setToolMode("inspect");
       setBrushCluster(0);
       setCustomCenters2d([]);
-      setPendingPairStart(null);
+
       setSimulation(null);
       setCurrentStep(0);
 
-      if (id === "yasunori_2009") {
-        setScaleMode("none");
-        setShowPointIds(true);
-        setParams((p) => ({ ...p, lam: 0.05 }));
-        if (applyYasunoriDemo && ds.preset_constraints?.yasunori_case3) {
-          const entries = ds.preset_constraints.yasunori_case3;
-          const initConstraints: ConstraintState = {
-            u_bar_entries: entries,
-            monitored_entries: entries.map((e) => ({
-              point_index: e.point_index,
-              cluster_index: e.cluster_index,
-            })),
-            must_link: [],
-            cannot_link: [],
-          };
-          setConstraints(initConstraints);
-          setSelectedPoint(8);
-          const simRes = await runSimulationApi({
-            dataset: ds,
-            algorithm: "sSFCM",
-            n_clusters: ds.suggested_k,
-            scale_mode: "none",
-            init_method: "kmeans++",
-            custom_centers_2d: null,
-            seed: 42,
-            params: { ...DEFAULT_PARAMS, lam: 0.05 },
-            constraints: initConstraints,
-          });
-          setSimulation(simRes);
-          setCurrentStep(Math.max(0, simRes.snapshots.length - 1));
-        } else {
-          setConstraints(EMPTY_CONSTRAINTS);
-        }
-      } else {
-        const nextScale = ds.is_2d_native ? "none" : "minmax";
-        setScaleMode(nextScale);
-        setShowPointIds(ds.n_samples <= 50);
-        setParams((p) => ({
-          ...p,
-          lam: nextScale === "minmax" ? 8.0 : 0.2,
-        }));
-        setConstraints(EMPTY_CONSTRAINTS);
-        setSelectedPoint(0);
-      }
+      setScaleMode(ds.is_2d_native ? "none" : "minmax");
+      setShowPointIds(ds.n_samples <= 50);
+      setConstraints(EMPTY_CONSTRAINTS);
+      setSelectedPoint(0);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Không tải được dữ liệu.");
     }
@@ -228,9 +173,6 @@ export function App() {
 
   const handleScaleChange = (mode: string) => {
     setScaleMode(mode);
-    if (algorithm === "eSFCM") {
-      setParams((p) => ({ ...p, lam: mode === "minmax" ? 8.0 : 0.1 }));
-    }
   };
 
   const handleCreateBlank2d = () => {
@@ -306,19 +248,15 @@ export function App() {
       const res = await generateAutoConstraintsApi({
         dataset,
         scale_mode: scaleMode,
+        n_clusters: nClusters,
         mode: autoMode,
         supervised_rate: autoRate,
         u_bar_confidence: autoConf,
-        n_ml_pairs: autoMlCount,
-        n_cl_pairs: autoClCount,
         mislabel_rate: autoMislabel,
         seed,
       });
       setConstraints({
         u_bar_entries: res.u_bar_entries,
-        monitored_entries: res.monitored_entries,
-        must_link: res.must_link,
-        cannot_link: res.cannot_link,
       });
       setInspectorTab("constraints");
     } catch (err) {
@@ -326,82 +264,20 @@ export function App() {
     }
   };
 
-  const applyYasunoriPreset = (val: number) => {
-    if (!dataset || dataset.dataset_id !== "yasunori_2009") return;
-    if (val === 0) {
-      setConstraints(EMPTY_CONSTRAINTS);
-      return;
-    }
-    const entries = [
-      { point_index: 8, cluster_index: 0, value: val },
-      { point_index: 9, cluster_index: 0, value: val },
-    ];
+  const upsertUBar = (pointIdx: number, clusterIdx: number, val: number) => {
     setConstraints((prev) => ({
-      ...prev,
-      u_bar_entries: entries,
-      monitored_entries: [
-        { point_index: 8, cluster_index: 0 },
-        { point_index: 9, cluster_index: 0 },
+      u_bar_entries: [
+        ...prev.u_bar_entries.filter((entry) => entry.point_index !== pointIdx),
+        ...(val > 0 ? [{ point_index: pointIdx, cluster_index: clusterIdx, value: val }] : []),
       ],
     }));
-    setSelectedPoint(8);
-  };
-
-  const upsertUBarAndMonitored = (pointIdx: number, clusterIdx: number, val: number) => {
-    setConstraints((prev) => {
-      const filteredU = prev.u_bar_entries.filter((e) => e.point_index !== pointIdx);
-      const filteredMon = prev.monitored_entries.filter((e) => e.point_index !== pointIdx);
-      if (val <= 0) {
-        return { ...prev, u_bar_entries: filteredU, monitored_entries: filteredMon };
-      }
-      return {
-        ...prev,
-        u_bar_entries: [
-          ...filteredU,
-          { point_index: pointIdx, cluster_index: clusterIdx, value: val },
-        ],
-        monitored_entries: [
-          ...filteredMon,
-          { point_index: pointIdx, cluster_index: clusterIdx },
-        ],
-      };
-    });
   };
 
   const handlePointClick = (idx: number) => {
     setSelectedPoint(idx);
-    if (toolMode === "inspect") {
-      setInspectorTab("point");
-      return;
-    }
-    if (toolMode === "u_bar") {
-      upsertUBarAndMonitored(idx, brushCluster, brushUBar);
-      setInspectorTab("point");
-      return;
-    }
-    if (toolMode === "must_link" || toolMode === "cannot_link") {
-      if (pendingPairStart === null) {
-        setPendingPairStart(idx);
-        return;
-      }
-      if (pendingPairStart === idx) {
-        setPendingPairStart(null);
-        return;
-      }
-      const a = Math.min(pendingPairStart, idx);
-      const b = Math.max(pendingPairStart, idx);
-      setConstraints((prev) => {
-        const cleanML = prev.must_link.filter(([x, y]) => !(x === a && y === b));
-        const cleanCL = prev.cannot_link.filter(([x, y]) => !(x === a && y === b));
-        if (toolMode === "must_link") {
-          cleanML.push([a, b]);
-        } else {
-          cleanCL.push([a, b]);
-        }
-        return { ...prev, must_link: cleanML, cannot_link: cleanCL };
-      });
-      setPendingPairStart(null);
-      setInspectorTab("constraints");
+    setInspectorTab("point");
+    if (algorithm === "sSFCM" && toolMode === "u_bar") {
+      upsertUBar(idx, brushCluster, brushUBar);
     }
   };
 
@@ -420,6 +296,8 @@ export function App() {
         return {
           ...prev,
           dataset_id: "custom",
+          true_labels: null,
+          true_label_indices: null,
           n_samples: nextRaw.length,
           points_raw: nextRaw,
           points_2d: next2d,
@@ -458,15 +336,6 @@ export function App() {
     return groups;
   }, [datasetsMeta]);
 
-  const groupedAlgorithms = useMemo(() => {
-    const groups: Record<string, AlgorithmMeta[]> = {};
-    for (const a of algorithmsMeta) {
-      groups[a.group] = groups[a.group] || [];
-      groups[a.group].push(a);
-    }
-    return groups;
-  }, [algorithmsMeta]);
-
   const selectedPointUBar = constraints.u_bar_entries.find(
     (e) => e.point_index === selectedPoint
   );
@@ -485,7 +354,7 @@ export function App() {
                 Phòng Thí Nghiệm Mô Phỏng Fuzzy K-Means Có Ràng Buộc
               </h1>
               <div className="flex items-center gap-2 text-xs text-slate-500">
-                <span>Mô phỏng phân cụm mờ bán giám sát &amp; ràng buộc cặp điểm</span>
+                <span>Mô phỏng sSFCM và K-Means từng vòng lặp</span>
                 <span className="text-slate-300">|</span>
                 <span
                   className={`inline-flex items-center gap-1 font-medium ${
@@ -515,32 +384,6 @@ export function App() {
             </div>
           </div>
 
-          <nav className="flex items-center gap-1 rounded-lg bg-slate-100 p-1">
-            {[
-              { id: "simulate", label: "Mô phỏng & Tương tác", icon: Play },
-              { id: "compare", label: "So sánh đối đầu", icon: GitBranch },
-              { id: "benchmark", label: "Kiểm định & Độ nhạy", icon: Sliders },
-            ].map((tab) => {
-              const Icon = tab.icon;
-              const active = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveTab(tab.id as MainTab)}
-                  className={`inline-flex items-center gap-1.5 rounded-md px-3.5 py-1.5 text-[13px] font-medium transition ${
-                    active
-                      ? "bg-white text-blue-800 shadow-2xs"
-                      : "text-slate-600 hover:text-slate-900"
-                  }`}
-                >
-                  <Icon className="h-4 w-4" />
-                  {tab.label}
-                </button>
-              );
-            })}
-          </nav>
-
           <button
             type="button"
             onClick={() => setTheoryOpen(true)}
@@ -553,34 +396,6 @@ export function App() {
       </header>
 
       {/* Main Content */}
-      {activeTab === "compare" ? (
-        <main className="w-full flex-1 px-3.5 py-3">
-          <CompareTab
-            dataset={dataset}
-            algorithmsMeta={algorithmsMeta}
-            nClusters={nClusters}
-            scaleMode={scaleMode}
-            initMethod={initMethod}
-            seed={seed}
-            params={params}
-            constraints={constraints}
-          />
-        </main>
-      ) : activeTab === "benchmark" ? (
-        <main className="w-full flex-1 px-3.5 py-3">
-          <BenchmarkTab
-            dataset={dataset}
-            algorithmsMeta={algorithmsMeta}
-            algorithm={algorithm}
-            nClusters={nClusters}
-            scaleMode={scaleMode}
-            initMethod={initMethod}
-            seed={seed}
-            params={params}
-            constraints={constraints}
-          />
-        </main>
-      ) : (
         <main className="grid w-full flex-1 grid-cols-1 gap-2.5 px-2.5 py-2.5 lg:grid-cols-[312px_minmax(0,1fr)_330px] xl:grid-cols-[328px_minmax(0,1fr)_348px]">
           {/* CỘT TRÁI: Cấu hình Dữ liệu, Thuật toán & Ràng buộc */}
           <aside className="space-y-2.5 lg:max-h-[calc(100vh-76px)] lg:overflow-y-auto lg:pr-0.5">
@@ -613,7 +428,7 @@ export function App() {
 
               <select
                 value={selectedDatasetId}
-                onChange={(e) => loadDatasetById(e.target.value, true)}
+                onChange={(e) => loadDatasetById(e.target.value)}
                 className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-[13px] font-medium text-slate-900"
               >
                 {(selectedDatasetId === "custom" || selectedDatasetId === "custom_upload") && (
@@ -649,6 +464,9 @@ export function App() {
                     onChange={(e) => {
                       const nextK = Math.max(2, Math.min(15, Number(e.target.value)));
                       setNClusters(nextK);
+                      setConstraints((current) => ({u_bar_entries: current.u_bar_entries.filter((entry) => entry.cluster_index < nextK)}));
+                      setSimulation(null);
+                      setIsPlaying(false);
                       if (brushCluster >= nextK) setBrushCluster(0);
                     }}
                     className="w-full rounded border border-slate-300 px-2 py-1 font-mono-num"
@@ -681,7 +499,6 @@ export function App() {
                   >
                     <option value="kmeans++">K-Means++</option>
                     <option value="random">Ngẫu nhiên</option>
-                    <option value="monitored_mean">Từ điểm giám sát</option>
                     {dataset?.is_2d_native && (
                       <option value="custom">Đặt tay trên đồ thị</option>
                     )}
@@ -733,19 +550,26 @@ export function App() {
                 Thuật toán phân cụm
               </h2>
 
+              <label htmlFor="algorithm" className="block text-xs font-medium text-slate-700">
+                Chọn thuật toán
+              </label>
               <select
+                id="algorithm"
                 value={algorithm}
-                onChange={(e) => setAlgorithm(e.target.value)}
-                className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-[13px] font-semibold text-slate-900"
+                disabled={simLoading}
+                onChange={(event) => {
+                  setAlgorithm(event.target.value as AlgorithmId);
+                  setSimulation(null);
+                  setIsPlaying(false);
+                  setCurrentStep(0);
+                  setToolMode("inspect");
+                  setInspectorTab("point");
+                  if (event.target.value === "KMeans") setConstraints(EMPTY_CONSTRAINTS);
+                }}
+                className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-[13px] font-semibold text-slate-900 disabled:opacity-50"
               >
-                {Object.entries(groupedAlgorithms).map(([grp, algs]) => (
-                  <optgroup key={grp} label={grp}>
-                    {algs.map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.name}
-                      </option>
-                    ))}
-                  </optgroup>
+                {algorithmsMeta.map((item) => (
+                  <option key={item.id} value={item.id}>{item.name}</option>
                 ))}
               </select>
 
@@ -755,10 +579,15 @@ export function App() {
                 </p>
               )}
 
+              {algorithm === "sSFCM" && !constraints.u_bar_entries.some((entry) => entry.value > 0) && (
+                <p className="text-xs font-medium text-blue-800" role="status">
+                  Không có ràng buộc: chạy FCM chuẩn.
+                </p>
+              )}
+
               <AlgorithmParamsPanel
                 algorithm={algorithm}
                 params={params}
-                scaleMode={scaleMode}
                 onChange={setParams}
               />
 
@@ -773,7 +602,8 @@ export function App() {
               </button>
             </section>
 
-            {/* Khối 3: Công cụ Ràng buộc nhanh */}
+            {/* Thiết lập sàn độ thuộc cho sSFCM */}
+            {algorithm === "sSFCM" && (
             <section className="rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs space-y-2.5">
               <div className="flex items-center justify-between">
                 <h2 className="text-[13px] font-bold uppercase tracking-wide text-slate-800">
@@ -783,7 +613,7 @@ export function App() {
                   type="button"
                   onClick={() => {
                     setConstraints(EMPTY_CONSTRAINTS);
-                    setPendingPairStart(null);
+
                   }}
                   className="inline-flex items-center gap-1 text-xs font-medium text-red-600 hover:text-red-700"
                 >
@@ -791,30 +621,6 @@ export function App() {
                   Xóa hết
                 </button>
               </div>
-
-              {dataset?.dataset_id === "yasunori_2009" && (
-                <div className="space-y-1.5 rounded-md border border-amber-200 bg-amber-50/70 p-2.5">
-                  <div className="text-xs font-semibold text-amber-900">
-                    Mẫu nhanh cho điểm ranh giới (#9, #10):
-                  </div>
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {[
-                      { label: "Mức 0.0", val: 0 },
-                      { label: "Mức 0.3", val: 0.3 },
-                      { label: "Mức 0.6", val: 0.6 },
-                    ].map((c) => (
-                      <button
-                        key={c.val}
-                        type="button"
-                        onClick={() => applyYasunoriPreset(c.val)}
-                        className="rounded border border-amber-300 bg-white px-2 py-1 text-xs font-medium text-amber-900 hover:bg-amber-100"
-                      >
-                        {c.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
 
               {dataset?.true_label_indices ? (
                 <div className="space-y-2.5 text-[13px]">
@@ -840,8 +646,8 @@ export function App() {
                       </label>
                       <input
                         type="number"
-                        min={5}
-                        max={80}
+                        min={0}
+                        max={100}
                         value={autoRate}
                         onChange={(e) => setAutoRate(Number(e.target.value))}
                         className="w-full rounded border border-slate-300 px-2 py-1.5 font-mono-num text-xs"
@@ -849,41 +655,13 @@ export function App() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-1.5">
-                    <div>
-                      <label className="mb-1 block text-xs text-slate-600">Độ tin cậy ū</label>
-                      <input
-                        type="number"
-                        step={0.1}
-                        min={0.1}
-                        max={1.0}
-                        value={autoConf}
-                        onChange={(e) => setAutoConf(Number(e.target.value))}
-                        className="w-full rounded border border-slate-300 px-2 py-1.5 font-mono-num text-xs"
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-xs text-emerald-700">Số cặp ML</label>
-                      <input
-                        type="number"
-                        min={0}
-                        max={50}
-                        value={autoMlCount}
-                        onChange={(e) => setAutoMlCount(Number(e.target.value))}
-                        className="w-full rounded border border-slate-300 px-2 py-1.5 font-mono-num text-xs"
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-xs text-red-700">Số cặp CL</label>
-                      <input
-                        type="number"
-                        min={0}
-                        max={50}
-                        value={autoClCount}
-                        onChange={(e) => setAutoClCount(Number(e.target.value))}
-                        className="w-full rounded border border-slate-300 px-2 py-1.5 font-mono-num text-xs"
-                      />
-                    </div>
+                  <div>
+                    <label className="block text-xs text-slate-600 mb-1">
+                      Độ tin cậy ū
+                      <input type="number" step={0.1} min={0} max={1} value={autoConf}
+                        onChange={(event) => setAutoConf(Number(event.target.value))}
+                        className="mt-1 w-full rounded border border-slate-300 px-2 py-1.5 font-mono-num text-xs" />
+                    </label>
                   </div>
 
                   <div>
@@ -914,12 +692,11 @@ export function App() {
               ) : (
                 <p className="text-xs text-slate-500">
                   Dữ liệu chưa có nhãn thật: dùng thanh công cụ phía trên đồ thị để gắn{" "}
-                  <span className="font-semibold">ū</span>,{" "}
-                  <span className="font-semibold text-emerald-700">Must-Link</span> hoặc{" "}
-                  <span className="font-semibold text-red-700">Cannot-Link</span> bằng tay.
+                  <span className="font-semibold">sàn độ thuộc ū</span> bằng tay.
                 </p>
               )}
             </section>
+            )}
           </aside>
 
           {/* CỘT GIỮA: Canvas Tương tác & Thanh Playback */}
@@ -930,9 +707,7 @@ export function App() {
                 <div className="flex flex-wrap items-center gap-1">
                   {[
                     { id: "inspect", label: "Soi điểm", icon: MousePointer },
-                    { id: "u_bar", label: "Gán ū / Giám sát", icon: Crosshair },
-                    { id: "must_link", label: "Must-Link", icon: Link2 },
-                    { id: "cannot_link", label: "Cannot-Link", icon: Unlink2 },
+                    ...(algorithm === "sSFCM" ? [{ id: "u_bar", label: "Gán sàn ū", icon: Crosshair }] : []),
                     ...(dataset?.is_2d_native
                       ? [
                           { id: "add_point", label: "+ Điểm 2D", icon: PlusCircle },
@@ -948,7 +723,7 @@ export function App() {
                         type="button"
                         onClick={() => {
                           setToolMode(tool.id as CanvasToolMode);
-                          setPendingPairStart(null);
+
                           if (tool.id === "custom_center") setInitMethod("custom");
                         }}
                         className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 py-1.5 text-[13px] font-medium transition ${
@@ -972,7 +747,7 @@ export function App() {
                       checked={showContour}
                       onChange={(e) => setShowContour(e.target.checked)}
                     />
-                    Vùng mờ
+                    Vùng phân cụm
                   </label>
                   <label className="flex items-center gap-1 cursor-pointer">
                     <input
@@ -981,14 +756,6 @@ export function App() {
                       onChange={(e) => setShowTrajectories(e.target.checked)}
                     />
                     Quỹ đạo V
-                  </label>
-                  <label className="flex items-center gap-1 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={showPairwise}
-                      onChange={(e) => setShowPairwise(e.target.checked)}
-                    />
-                    ML/CL
                   </label>
                   <label className="flex items-center gap-1 cursor-pointer">
                     <input
@@ -1031,22 +798,6 @@ export function App() {
                       className="w-28"
                     />
                   </label>
-                </div>
-              )}
-
-              {(toolMode === "must_link" || toolMode === "cannot_link") && (
-                <div
-                  className={`rounded border px-3 py-1.5 text-xs ${
-                    toolMode === "must_link"
-                      ? "border-emerald-200 bg-emerald-50 text-emerald-900"
-                      : "border-red-200 bg-red-50 text-red-900"
-                  }`}
-                >
-                  {pendingPairStart === null
-                    ? `Nhấn chọn điểm thứ nhất để tạo ràng buộc ${
-                        toolMode === "must_link" ? "Must-Link (cùng cụm)" : "Cannot-Link (khác cụm)"
-                      }.`
-                    : `Đã chọn điểm #${pendingPairStart + 1} — nhấn chọn điểm thứ hai để hoàn tất cặp.`}
                 </div>
               )}
 
@@ -1097,12 +848,12 @@ export function App() {
                   currentStep={currentStep}
                   constraints={constraints}
                   toolMode={toolMode}
-                  pendingPairStart={pendingPairStart}
                   selectedPoint={selectedPoint}
                   customCenters2d={customCenters2d}
                   showTrajectories={showTrajectories}
                   showContour={showContour}
-                  showPairwise={showPairwise}
+                  fuzziness={params.m}
+                  isHard={algorithm === "KMeans"}
                   showPointIds={showPointIds}
                   onPointClick={handlePointClick}
                   onCanvasBlankClick={handleCanvasBlankClick}
@@ -1118,18 +869,6 @@ export function App() {
                 <span className="inline-flex items-center gap-1.5">
                   <span className="inline-block h-2.5 w-2.5 rounded-full border-2 border-amber-600" />
                   Ràng buộc ū
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="inline-block h-2.5 w-2.5 rounded-full border-2 border-cyan-600" />
-                  Giám sát sSMC
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="inline-block h-0.5 w-4 bg-emerald-600" />
-                  Must-Link
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="inline-block h-0.5 w-4 border-t-2 border-dashed border-red-500" />
-                  Cannot-Link
                 </span>
               </div>
             </div>
@@ -1307,11 +1046,6 @@ export function App() {
                 <h2 className="text-[13px] font-bold uppercase tracking-wide text-slate-800">
                   Chỉ số đánh giá hiệu năng
                 </h2>
-                {simulation?.effective_M1 && (
-                  <span className="rounded bg-cyan-50 px-2 py-0.5 font-mono-num text-xs font-semibold text-cyan-800">
-                    M&#39; = {simulation.effective_M1}
-                  </span>
-                )}
               </div>
 
               {activeSnap ? (
@@ -1394,19 +1128,15 @@ export function App() {
 
             {/* Inspector / Danh sách ràng buộc / Tâm cụm */}
             <section className="rounded-lg border border-slate-200 bg-white shadow-2xs overflow-hidden">
-              <div className="grid grid-cols-3 border-b border-slate-200 bg-slate-50 text-xs font-semibold">
+              <div className={`grid ${algorithm === "sSFCM" ? "grid-cols-3" : "grid-cols-2"} border-b border-slate-200 bg-slate-50 text-xs font-semibold`}>
                 {[
                   { id: "point", label: "Soi điểm" },
                   {
                     id: "constraints",
-                    label: `Ràng buộc (${
-                      constraints.u_bar_entries.length +
-                      constraints.must_link.length +
-                      constraints.cannot_link.length
-                    })`,
+                    label: `Ràng buộc (${constraints.u_bar_entries.length})`,
                   },
                   { id: "centers", label: "Tâm & CM" },
-                ].map((st) => (
+                ].filter((st) => algorithm === "sSFCM" || st.id !== "constraints").map((st) => (
                   <button
                     key={st.id}
                     type="button"
@@ -1447,14 +1177,6 @@ export function App() {
                           {dataset.points_raw[selectedPoint].length > 4 ? ", ..." : ""}
                         </div>
 
-                        {simulation?.fuzzification_weights && (
-                          <div className="font-mono-num text-xs text-slate-600">
-                            Hệ số mờ riêng m_i ={" "}
-                            <strong>
-                              {simulation.fuzzification_weights[selectedPoint]?.toFixed(3)}
-                            </strong>
-                          </div>
-                        )}
 
                         {activeSnap && activeSnap.membership[selectedPoint] && (
                           <div className="space-y-1.5">
@@ -1481,7 +1203,8 @@ export function App() {
                           </div>
                         )}
 
-                        {/* Sửa nhanh u_bar của điểm đang soi */}
+                        {/* Sửa nhanh sàn độ thuộc */}
+                        {algorithm === "sSFCM" && (
                         <div className="border-t border-slate-100 pt-2 space-y-1.5">
                           <div className="text-xs font-semibold text-amber-800">
                             Ràng buộc độ thuộc điểm #{selectedPoint + 1}:
@@ -1492,7 +1215,7 @@ export function App() {
                               onChange={(e) => {
                                 const cIdx = Number(e.target.value);
                                 setBrushCluster(cIdx);
-                                upsertUBarAndMonitored(
+                                upsertUBar(
                                   selectedPoint,
                                   cIdx,
                                   selectedPointUBar?.value ?? brushUBar
@@ -1513,7 +1236,7 @@ export function App() {
                               step={0.1}
                               value={selectedPointUBar?.value ?? 0}
                               onChange={(e) =>
-                                upsertUBarAndMonitored(
+                                upsertUBar(
                                   selectedPoint,
                                   selectedPointUBar?.cluster_index ?? brushCluster,
                                   Math.max(0, Math.min(1, Number(e.target.value)))
@@ -1524,7 +1247,7 @@ export function App() {
                             {selectedPointUBar && (
                               <button
                                 type="button"
-                                onClick={() => upsertUBarAndMonitored(selectedPoint, 0, 0)}
+                                onClick={() => upsertUBar(selectedPoint, 0, 0)}
                                 className="text-red-600 hover:text-red-700"
                                 title="Bỏ ràng buộc điểm này"
                               >
@@ -1533,6 +1256,7 @@ export function App() {
                             )}
                           </div>
                         </div>
+                        )}
                       </div>
                     ) : (
                       <div className="py-6 text-center text-slate-400">
@@ -1563,7 +1287,7 @@ export function App() {
                               </span>
                               <button
                                 type="button"
-                                onClick={() => upsertUBarAndMonitored(e.point_index, 0, 0)}
+                                onClick={() => upsertUBar(e.point_index, 0, 0)}
                                 className="text-red-600"
                               >
                                 <Trash2 className="h-3 w-3" />
@@ -1574,67 +1298,6 @@ export function App() {
                       )}
                     </div>
 
-                    <div>
-                      <div className="mb-1 font-semibold text-emerald-800">
-                        Must-Link ({constraints.must_link.length})
-                      </div>
-                      {constraints.must_link.length === 0 ? (
-                        <div className="text-[11px] text-slate-400">Chưa có.</div>
-                      ) : (
-                        <div className="flex flex-wrap gap-1">
-                          {constraints.must_link.map(([a, b], i) => (
-                            <span
-                              key={i}
-                              className="inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-mono-num text-[11px] text-emerald-900"
-                            >
-                              (#{a + 1}, #{b + 1})
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setConstraints((p) => ({
-                                    ...p,
-                                    must_link: p.must_link.filter((_, idx) => idx !== i),
-                                  }))
-                                }
-                              >
-                                ×
-                              </button>
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-
-                    <div>
-                      <div className="mb-1 font-semibold text-red-800">
-                        Cannot-Link ({constraints.cannot_link.length})
-                      </div>
-                      {constraints.cannot_link.length === 0 ? (
-                        <div className="text-[11px] text-slate-400">Chưa có.</div>
-                      ) : (
-                        <div className="flex flex-wrap gap-1">
-                          {constraints.cannot_link.map(([a, b], i) => (
-                            <span
-                              key={i}
-                              className="inline-flex items-center gap-1 rounded border border-red-200 bg-red-50 px-1.5 py-0.5 font-mono-num text-[11px] text-red-900"
-                            >
-                              (#{a + 1} ≠ #{b + 1})
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setConstraints((p) => ({
-                                    ...p,
-                                    cannot_link: p.cannot_link.filter((_, idx) => idx !== i),
-                                  }))
-                                }
-                              >
-                                ×
-                              </button>
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </div>
                   </div>
                 )}
 
@@ -1720,7 +1383,6 @@ export function App() {
             </section>
           </aside>
         </main>
-      )}
 
       <TheoryDrawer open={theoryOpen} onClose={() => setTheoryOpen(false)} />
       <CsvModal
@@ -1730,6 +1392,11 @@ export function App() {
           setDataset(loaded);
           setSelectedDatasetId(loaded.dataset_id);
           setNClusters(loaded.suggested_k);
+          setInitMethod("kmeans++");
+          setCustomCenters2d([]);
+          setToolMode("inspect");
+          setSelectedPoint(0);
+          setShowPointIds(loaded.n_samples <= 50);
           setScaleMode(loaded.is_2d_native ? "none" : "minmax");
           setConstraints(EMPTY_CONSTRAINTS);
           setSimulation(null);

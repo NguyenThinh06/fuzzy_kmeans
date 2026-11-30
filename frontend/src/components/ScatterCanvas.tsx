@@ -3,36 +3,25 @@ import {
   CanvasToolMode,
   ConstraintState,
   getClusterColor,
-  IterationSnapshot,
   SimulationResponse,
 } from "../types";
 
 interface ScatterCanvasProps {
   points2d: number[][];
-  trueLabels?: string[] | null;
   trueLabelIndices: number[] | null;
-  simulation?: SimulationResponse | null;
-  currentStep?: number;
-  snapshot?: IterationSnapshot | null;
-  allSnapshots?: IterationSnapshot[];
-  currentStepIndex?: number;
-  initialCenters2d?: number[][] | null;
+  simulation: SimulationResponse | null;
+  currentStep: number;
   customCenters2d: number[][] | null;
   constraints: ConstraintState;
   toolMode: CanvasToolMode;
   selectedPoint: number | null;
-  pendingPairStart: number | null;
   showTrajectories: boolean;
   showContour: boolean;
-  showLinks?: boolean;
-  showPairwise?: boolean;
-  showIndices?: boolean;
-  showPointIds?: boolean;
-  compact?: boolean;
-  height?: number;
-  fuzzificationWeights?: number[] | null;
-  onPointClick?: (index: number) => void;
-  onCanvasBlankClick?: (worldX: number, worldY: number) => void;
+  fuzziness: number;
+  isHard: boolean;
+  showPointIds: boolean;
+  onPointClick: (index: number) => void;
+  onCanvasBlankClick: (worldX: number, worldY: number) => void;
 }
 
 function hexToRgb(hex: string): [number, number, number] {
@@ -43,49 +32,32 @@ function hexToRgb(hex: string): [number, number, number] {
 
 export const ScatterCanvas: React.FC<ScatterCanvasProps> = ({
   points2d,
-  trueLabels: trueLabelsProp,
   trueLabelIndices,
-  simulation = null,
-  currentStep = 0,
-  snapshot: snapshotProp,
-  allSnapshots: allSnapshotsProp,
-  currentStepIndex: currentStepIndexProp,
-  initialCenters2d: initialCenters2dProp,
+  simulation,
+  currentStep,
   customCenters2d,
   constraints,
   toolMode,
   selectedPoint,
-  pendingPairStart,
   showTrajectories,
   showContour,
-  showLinks: showLinksProp,
-  showPairwise,
-  showIndices: showIndicesProp,
+  fuzziness,
+  isHard,
   showPointIds,
-  compact = false,
-  height,
-  fuzzificationWeights: fuzzWeightsProp,
   onPointClick,
   onCanvasBlankClick,
 }) => {
-  const allSnapshots = allSnapshotsProp ?? simulation?.snapshots ?? [];
-  const currentStepIndex = currentStepIndexProp ?? currentStep;
-  const snapshot =
-    snapshotProp !== undefined
-      ? snapshotProp
-      : allSnapshots.length > 0
-      ? allSnapshots[Math.max(0, Math.min(currentStepIndex, allSnapshots.length - 1))]
-      : null;
-  const initialCenters2d = initialCenters2dProp ?? simulation?.initial_centers_2d ?? null;
-  const trueLabels = trueLabelsProp ?? simulation?.true_labels ?? null;
-  const showLinks = showLinksProp ?? showPairwise ?? true;
-  const showIndices = showIndicesProp ?? showPointIds ?? true;
-  const fuzzificationWeights = fuzzWeightsProp ?? simulation?.fuzzification_weights ?? null;
+  const allSnapshots = simulation?.snapshots ?? [];
+  const currentStepIndex = currentStep;
+  const snapshot = allSnapshots[Math.max(0, Math.min(currentStep, allSnapshots.length - 1))] ?? null;
+  const initialCenters2d = simulation?.initial_centers_2d ?? null;
+  const trueLabels = simulation?.true_labels ?? null;
+  const showIndices = showPointIds;
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState({
-    width: compact ? 340 : 680,
-    height: height ?? (compact ? 250 : 480),
+    width: 680,
+    height: 480,
   });
   const [hoverInfo, setHoverInfo] = useState<{
     index: number;
@@ -99,17 +71,13 @@ export const ScatterCanvas: React.FC<ScatterCanvasProps> = ({
     const ro = new ResizeObserver((entries) => {
       for (const entry of entries) {
         const w = Math.max(220, Math.floor(entry.contentRect.width));
-        const h =
-          height ??
-          (compact
-            ? Math.max(210, Math.floor(w * 0.68))
-            : Math.max(380, Math.floor(entry.contentRect.height)));
+        const h = Math.max(380, Math.floor(entry.contentRect.height));
         setSize({ width: w, height: h });
       }
     });
     ro.observe(el);
     return () => ro.disconnect();
-  }, [compact, height]);
+  }, []);
 
   const bounds = useMemo(() => {
     const xs: number[] = [];
@@ -155,7 +123,7 @@ export const ScatterCanvas: React.FC<ScatterCanvasProps> = ({
     };
   }, [points2d, initialCenters2d, snapshot, customCenters2d]);
 
-  const pad = compact ? 24 : 42;
+  const pad = 42;
   const plotW = Math.max(60, size.width - pad * 2);
   const plotH = Math.max(60, size.height - pad * 2);
 
@@ -180,14 +148,6 @@ export const ScatterCanvas: React.FC<ScatterCanvasProps> = ({
     return m;
   }, [constraints.u_bar_entries]);
 
-  const monitoredMap = useMemo(() => {
-    const m = new Map<number, number>();
-    for (const e of constraints.monitored_entries) {
-      m.set(e.point_index, e.cluster_index);
-    }
-    return m;
-  }, [constraints.monitored_entries]);
-
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -207,8 +167,8 @@ export const ScatterCanvas: React.FC<ScatterCanvasProps> = ({
     // Lớp contour vùng phân chia mờ (chỉ vẽ khi có snapshot)
     if (showContour && snapshot && snapshot.centers_2d.length >= 2) {
       const centers = snapshot.centers_2d;
-      const gx = compact ? 28 : 42;
-      const gy = compact ? 22 : 34;
+      const gx = 42;
+      const gy = 34;
       const cellW = plotW / gx;
       const cellH = plotH / gy;
 
@@ -223,7 +183,7 @@ export const ScatterCanvas: React.FC<ScatterCanvasProps> = ({
             const dy = wy - c[1];
             return Math.max(1e-9, dx * dx + dy * dy);
           });
-          const inv = dists.map((d) => 1.0 / d);
+          const inv = dists.map((d) => d ** (-1 / (fuzziness - 1)));
           const sumInv = inv.reduce((a, b) => a + b, 0);
           let bestC = 0;
           let bestU = 0;
@@ -235,7 +195,7 @@ export const ScatterCanvas: React.FC<ScatterCanvasProps> = ({
             }
           }
           const [r, g, b] = hexToRgb(getClusterColor(bestC));
-          const alpha = Math.max(0.03, Math.min(0.18, (bestU - 1 / centers.length) * 0.36));
+          const alpha = isHard ? 0.12 : Math.max(0.03, Math.min(0.18, (bestU - 1 / centers.length) * 0.36));
           ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${alpha.toFixed(3)})`;
           ctx.fillRect(pad + ix * cellW, pad + iy * cellH, cellW + 0.6, cellH + 0.6);
         }
@@ -245,7 +205,7 @@ export const ScatterCanvas: React.FC<ScatterCanvasProps> = ({
     // Lưới tọa độ nhẹ
     ctx.strokeStyle = "#eef2f7";
     ctx.lineWidth = 1;
-    const ticks = compact ? 4 : 5;
+    const ticks = 5;
     for (let i = 0; i <= ticks; i++) {
       const frac = i / ticks;
       const gx = pad + frac * plotW;
@@ -266,7 +226,7 @@ export const ScatterCanvas: React.FC<ScatterCanvasProps> = ({
     ctx.strokeRect(pad, pad, plotW, plotH);
 
     // Nhãn trục số
-    if (!compact) {
+    {
       ctx.fillStyle = "#475569";
       ctx.font = '12.5px "JetBrains Mono", monospace';
       ctx.textAlign = "center";
@@ -283,47 +243,8 @@ export const ScatterCanvas: React.FC<ScatterCanvasProps> = ({
       }
     }
 
-    // Liên kết cặp điểm Must-Link & Cannot-Link
-    if (showLinks) {
-      const labels = snapshot?.hard_labels ?? null;
-
-      // Must-Link (xanh ngọc liền nét; cam đậm nếu đang bị vi phạm)
-      for (const [a, b] of constraints.must_link) {
-        if (!points2d[a] || !points2d[b]) continue;
-        const [x1, y1] = worldToScreen(points2d[a][0], points2d[a][1]);
-        const [x2, y2] = worldToScreen(points2d[b][0], points2d[b][1]);
-        const violated = labels ? labels[a] !== labels[b] : false;
-        ctx.save();
-        ctx.strokeStyle = violated ? "#f59e0b" : "#059669";
-        ctx.lineWidth = violated ? 2.4 : 1.7;
-        ctx.setLineDash(violated ? [4, 3] : []);
-        ctx.beginPath();
-        ctx.moveTo(x1, y1);
-        ctx.lineTo(x2, y2);
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      // Cannot-Link (đỏ thẫm nét đứt; viền đậm nếu hai điểm đang chung cụm)
-      for (const [a, b] of constraints.cannot_link) {
-        if (!points2d[a] || !points2d[b]) continue;
-        const [x1, y1] = worldToScreen(points2d[a][0], points2d[a][1]);
-        const [x2, y2] = worldToScreen(points2d[b][0], points2d[b][1]);
-        const violated = labels ? labels[a] === labels[b] : false;
-        ctx.save();
-        ctx.strokeStyle = violated ? "#b91c1c" : "#dc2626";
-        ctx.lineWidth = violated ? 2.6 : 1.5;
-        ctx.setLineDash([5, 4]);
-        ctx.beginPath();
-        ctx.moveTo(x1, y1);
-        ctx.lineTo(x2, y2);
-        ctx.stroke();
-        ctx.restore();
-      }
-    }
-
     // Các điểm dữ liệu
-    const baseRadius = compact ? 3.8 : points2d.length > 250 ? 3.6 : 5.2;
+    const baseRadius = points2d.length > 250 ? 3.6 : 5.2;
     for (let i = 0; i < points2d.length; i++) {
       const [sx, sy] = worldToScreen(points2d[i][0], points2d[i][1]);
 
@@ -340,15 +261,10 @@ export const ScatterCanvas: React.FC<ScatterCanvasProps> = ({
       }
 
       const [r, g, b] = hexToRgb(color);
-      const radiusBoost =
-        fuzzificationWeights && fuzzificationWeights[i]
-          ? Math.min(2.2, (fuzzificationWeights[i] - 1.5) * 0.35)
-          : 0;
-      const rad = baseRadius + Math.max(0, radiusBoost);
+      const rad = baseRadius;
 
-      // Vòng đánh dấu ràng buộc u_bar (vòng vàng hổ phách) hoặc monitored (ô vuông xanh ngọc)
+      // Vòng đánh dấu sàn độ thuộc.
       const uBar = uBarMap.get(i);
-      const mon = monitoredMap.get(i);
       if (uBar) {
         ctx.save();
         ctx.strokeStyle = "#d97706";
@@ -356,13 +272,6 @@ export const ScatterCanvas: React.FC<ScatterCanvasProps> = ({
         ctx.beginPath();
         ctx.arc(sx, sy, rad + 3.5, 0, Math.PI * 2);
         ctx.stroke();
-        ctx.restore();
-      } else if (mon !== undefined) {
-        ctx.save();
-        ctx.strokeStyle = "#0891b2";
-        ctx.lineWidth = 2;
-        const s = rad + 3.2;
-        ctx.strokeRect(sx - s, sy - s, s * 2, s * 2);
         ctx.restore();
       }
 
@@ -375,8 +284,8 @@ export const ScatterCanvas: React.FC<ScatterCanvasProps> = ({
       ctx.strokeStyle = "#ffffff";
       ctx.stroke();
 
-      // Đánh dấu điểm đang được chọn / chờ ghép cặp
-      if (i === selectedPoint || i === pendingPairStart) {
+      // Đánh dấu điểm đang được chọn
+      if (i === selectedPoint) {
         ctx.save();
         ctx.strokeStyle = "#111827";
         ctx.lineWidth = 2;
@@ -387,7 +296,7 @@ export const ScatterCanvas: React.FC<ScatterCanvasProps> = ({
       }
 
       // Hiện chỉ số điểm (hữu ích cho bộ 20 điểm Yasunori!)
-      if (showIndices && !compact && points2d.length <= 80) {
+      if (showIndices && points2d.length <= 80) {
         ctx.fillStyle = "#1e293b";
         ctx.font = '600 12px "JetBrains Mono", monospace';
         ctx.textAlign = "left";
@@ -441,7 +350,7 @@ export const ScatterCanvas: React.FC<ScatterCanvasProps> = ({
     if (!snapshot && customCenters2d && customCenters2d.length > 0) {
       customCenters2d.forEach((c, idx) => {
         const [cx, cy] = worldToScreen(c[0], c[1]);
-        drawCenterMarker(ctx, cx, cy, getClusterColor(idx), `V${idx + 1}(0)`, compact);
+        drawCenterMarker(ctx, cx, cy, getClusterColor(idx), `V${idx + 1}(0)`);
       });
     }
 
@@ -449,7 +358,7 @@ export const ScatterCanvas: React.FC<ScatterCanvasProps> = ({
     if (snapshot) {
       snapshot.centers_2d.forEach((c, idx) => {
         const [cx, cy] = worldToScreen(c[0], c[1]);
-        drawCenterMarker(ctx, cx, cy, getClusterColor(idx), `V${idx + 1}`, compact);
+        drawCenterMarker(ctx, cx, cy, getClusterColor(idx), `V${idx + 1}`);
       });
     }
 
@@ -466,15 +375,12 @@ export const ScatterCanvas: React.FC<ScatterCanvasProps> = ({
     customCenters2d,
     constraints,
     selectedPoint,
-    pendingPairStart,
     showTrajectories,
     showContour,
-    showLinks,
+    fuzziness,
+    isHard,
     showIndices,
-    compact,
-    fuzzificationWeights,
     uBarMap,
-    monitoredMap,
   ]);
 
   const findNearestPoint = (sx: number, sy: number): number | null => {
@@ -492,7 +398,6 @@ export const ScatterCanvas: React.FC<ScatterCanvasProps> = ({
   };
 
   const handleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    if (compact) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const sx = e.clientX - rect.left;
     const sy = e.clientY - rect.top;
@@ -512,7 +417,6 @@ export const ScatterCanvas: React.FC<ScatterCanvasProps> = ({
   };
 
   const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    if (compact) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const sx = e.clientX - rect.left;
     const sy = e.clientY - rect.top;
@@ -526,9 +430,7 @@ export const ScatterCanvas: React.FC<ScatterCanvasProps> = ({
 
   const hoverPointDetails = hoverInfo !== null ? points2d[hoverInfo.index] : null;
   const cursorClass =
-    compact
-      ? "cursor-default"
-      : toolMode === "add_point" || toolMode === "custom_center"
+    toolMode === "add_point" || toolMode === "custom_center"
       ? "cursor-crosshair"
       : "cursor-pointer";
 
@@ -536,12 +438,11 @@ export const ScatterCanvas: React.FC<ScatterCanvasProps> = ({
     <div
       ref={containerRef}
       className="relative h-full w-full overflow-hidden select-none"
-      style={height ? { height } : undefined}
     >
       <canvas
         ref={canvasRef}
         style={{ width: size.width, height: size.height }}
-        className={`block rounded-md ${height ? "" : "absolute inset-0"} ${cursorClass}`}
+        className={`absolute inset-0 block rounded-md ${cursorClass}`}
         onClick={handleClick}
         onMouseMove={handleMouseMove}
         onMouseLeave={() => setHoverInfo(null)}
@@ -581,10 +482,9 @@ function drawCenterMarker(
   cx: number,
   cy: number,
   color: string,
-  label: string,
-  compact: boolean
+  label: string
 ) {
-  const s = compact ? 5.5 : 7.5;
+  const s = 7.5;
   ctx.save();
   // Hình thoi viền trắng nổi bật
   ctx.beginPath();
@@ -603,7 +503,7 @@ function drawCenterMarker(
   ctx.strokeStyle = "#0f172a";
   ctx.stroke();
 
-  if (!compact) {
+  {
     ctx.font = '700 13px "JetBrains Mono", monospace';
     ctx.textAlign = "left";
     ctx.fillStyle = "#0f172a";

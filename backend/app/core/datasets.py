@@ -61,42 +61,6 @@ YASUNORI_20_LABELS = ["Cụm 1"] * 10 + ["Cụm 2"] * 10
 
 BUILTIN_CATALOG = [
     {
-        "id": "yasunori_2009",
-        "name": "Mẫu 20 điểm biên (2 cụm 2D)",
-        "description": "20 điểm 2D chia 2 cụm, gồm 2 điểm ranh giới (#9, #10) dễ bị phân nhầm nếu không có ràng buộc.",
-        "n_samples": 20,
-        "n_features": 2,
-        "suggested_k": 2,
-        "category": "Dữ liệu mẫu 2D",
-    },
-    {
-        "id": "overlapping_2d",
-        "name": "3 cụm Gauss chồng lấn + nhiễu (2D)",
-        "description": "180 điểm 2D gồm 3 cụm giao thoa và một số điểm ngoại lai để thử nghiệm ràng buộc.",
-        "n_samples": 180,
-        "n_features": 2,
-        "suggested_k": 3,
-        "category": "Tổng hợp 2D",
-    },
-    {
-        "id": "two_moons_2d",
-        "name": "Hai trăng khuyết (Two Moons 2D)",
-        "description": "160 điểm hình trăng khuyết phi tuyến — phù hợp kiểm thử ràng buộc cặp điểm Must-Link / Cannot-Link.",
-        "n_samples": 160,
-        "n_features": 2,
-        "suggested_k": 2,
-        "category": "Tổng hợp 2D",
-    },
-    {
-        "id": "imbalanced_2d",
-        "name": "4 cụm mất cân bằng mật độ (2D)",
-        "description": "200 điểm chia 4 cụm có kích thước và độ phân tán khác nhau.",
-        "n_samples": 200,
-        "n_features": 2,
-        "suggested_k": 4,
-        "category": "Tổng hợp 2D",
-    },
-    {
         "id": "iris",
         "name": "Iris (Hoa diên vĩ — 4 chiều)",
         "description": "150 mẫu, 4 đặc trưng, 3 loài hoa (chiếu PCA 2D để hiển thị).",
@@ -240,7 +204,7 @@ def load_builtin_dataset(dataset_id: str, seed: int = 42) -> DatasetBundle:
         return DatasetBundle(
             dataset_id=dataset_id,
             name="Hai trăng khuyết (Two Moons 2D)",
-            description="Hai cụm phi tuyến — lý tưởng để thấy tác dụng của Must-Link và Cannot-Link.",
+            description="Hai cụm phi tuyến để khảo sát phân cụm theo khoảng cách đến tâm.",
             X_raw=X,
             X_display_2d=X.copy(),
             feature_names=["Trục X₁", "Trục X₂"],

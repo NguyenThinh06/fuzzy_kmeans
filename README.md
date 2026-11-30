@@ -1,50 +1,65 @@
-# Phòng Thí Nghiệm Mô Phỏng Fuzzy K-Means Có Ràng Buộc
+# Mô phỏng sSFCM và K-Means
 
-Ứng dụng web tương tác (Tiếng Việt) mô phỏng từng bước và đánh giá hiệu năng các thuật toán **Phân cụm mờ (Fuzzy C-Means)** và **Phân cụm mờ bán giám sát / có ràng buộc**, kế thừa và nâng cấp toàn diện từ bài làm khóa trước (`Project1`) cùng hai tài liệu nền tảng:
+Ứng dụng web tiếng Việt mô phỏng từng vòng lặp phân cụm, dùng FastAPI và React + TypeScript + Vite.
 
-1. **Yasunori et al. (2009)** — *On Semi-Supervised Fuzzy c-Means Clustering* (`sSFCM`, `eSFCM` với ràng buộc độ thuộc $\bar{u}_{ki}$).
-2. **Vendramin, Campello & Hruschka (2010)** — *Relative Clustering Validity Criteria: A Comparative Overview* (hệ thống chỉ số đánh giá nội bộ & ngoại bộ).
-3. **Trần Đình Khang et al. (2020, 2021)** — `MC-FCM` và `sSMC-FCM` (đa hệ số mờ hóa).
-4. **Ràng buộc cặp điểm (Pairwise Constraints)** — `PC-FCM` hỗ trợ ràng buộc **Cùng cụm (Must-Link)** và **Khác cụm (Cannot-Link)**.
+## Thuật toán
 
-## Tính năng chính
+- **sSFCM:** phân cụm mờ với hệ số `m > 1` và sàn độ thuộc giám sát `ū`. Khi không có ràng buộc dương, cùng công thức trở thành **FCM chuẩn**; kết quả hiển thị chế độ FCM.
+- **K-Means thường:** gán mỗi điểm vào tâm gần nhất và tính lại tâm bằng trung bình các điểm trong cụm, không dùng ràng buộc hay hệ số mờ.
 
-- **8 thuật toán phân cụm**: `HCM`, `FCM`, `MC-FCM`, `sSFCM (m > 1)`, `sSFCM (m = 1)`, `eSFCM`, `sSMC-FCM`, `PC-FCM`.
-- **Mô phỏng từng bước lặp (Step-by-step Playback)**: Play/Pause, tiến/lùi từng vòng lặp, vẽ quỹ đạo dịch chuyển tâm cụm $V^{(t)}$, vùng phân chia mờ (contour), và bảng soi chi tiết vector độ thuộc $u_{k\cdot}$ của từng điểm.
-- **Tạo ràng buộc trực quan trên đồ thị**: Click đặt độ thuộc giám sát $\bar{u}_{ki}$, đánh dấu phần tử giám sát cho `sSMC-FCM`, hoặc nối cặp điểm **Must-Link (ML)** / **Cannot-Link (CL)** trực tiếp trên canvas; hỗ trợ sinh ràng buộc tự động theo tỷ lệ % hoặc thử nghiệm gán sai nhãn.
-- **Đo hiệu năng theo chuẩn Vendramin (2010)**:
-  - Chỉ số nội bộ: `SSWC`, `ASSWC`, `SWC`, `ASWC`, `PBM`, `VRC (Calinski-Harabasz)`, `DBI`.
-  - Chỉ số ngoại bộ: `ARI`, `Jaccard`, `RI`, `Accuracy` (ghép nhãn tối ưu Hungarian) + Ma trận nhầm lẫn.
-  - Quét số cụm $k$ kèm tương quan Pearson giữa chỉ số nội bộ và ngoại bộ.
-- **So sánh đối đầu (Side-by-Side) & Phân tích độ nhạy tham số**: So sánh trực tiếp các thuật toán trên cùng seed khởi tạo và cùng tập ràng buộc.
+## Chức năng
 
-## Cài đặt & Chạy ứng dụng
+- Một màn hình mô phỏng và tương tác: phát/dừng, tiến/lùi, chọn vòng lặp, điều chỉnh tốc độ.
+- Quan sát tâm cụm, quỹ đạo tâm, độ thuộc từng điểm, vùng phân chia minh họa và đường hội tụ.
+- Gán/xóa sàn độ thuộc trực tiếp trên đồ thị hoặc sinh từ nhãn thật theo tỷ lệ, chiến lược chọn điểm và mức gán sai nhãn.
+- Chọn tâm bằng K-Means++, ngẫu nhiên hoặc đặt tay trên dữ liệu 2D gốc.
+- Sáu bộ dữ liệu UCI trong danh sách chọn: Iris (mặc định), Wine, Ecoli, Glass, WDBC và Vertebral Column.
+- Nhập CSV/DATA/TXT hoặc tự vẽ điểm 2D; chuẩn hóa Min-Max/Z-Score và chiếu PCA để hiển thị dữ liệu nhiều chiều.
+- Chỉ số nội bộ SSWC, ASSWC, SWC, ASWC, PBM, VRC, DBI; chỉ số ngoại bộ ARI, Jaccard, RI, Accuracy và ma trận nhầm lẫn khi có nhãn thật.
 
-### 1. Backend (FastAPI)
+## Chạy trên Windows
 
-```bash
-cd backend
-pip install -r requirements.txt
-uvicorn app.main:app --reload --port 8000
+Tại thư mục project, tạo môi trường và cài thư viện backend:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt
 ```
 
-Chạy kiểm thử backend:
+Chạy backend:
 
-```bash
+```powershell
 cd backend
-pytest -v
+..\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
 ```
 
-### 2. Frontend (React + Vite)
+Mở một terminal khác, chạy frontend:
 
-```bash
+```powershell
 cd frontend
 npm install
 npm run dev
 ```
 
-Mở trình duyệt tại `http://localhost:5173`.
+Ứng dụng: http://localhost:5173. Tài liệu API: http://localhost:8000/docs.
 
-## Quy trình Git Workflow
+## Kiểm tra
 
-Repository sử dụng nhánh chính `main` và các nhánh tính năng theo từng module (`feat/core-algorithms`, `feat/api-backend`, `feat/frontend-simulator`, `feat/benchmark-polish`), mỗi nhánh đều được kiểm thử (`pytest` + `npm run build`) trước khi gộp vào `main` và đẩy lên GitHub.
+```powershell
+cd backend
+..\.venv\Scripts\python.exe -m pytest -q
+```
+
+```powershell
+cd frontend
+npm run build
+```
+
+## Mã nguồn và tài liệu
+
+- `backend/app/core/algorithms/kmeans.py`: K-Means thường.
+- `backend/app/core/algorithms/ss_fcm.py`: sSFCM, bao gồm chế độ FCM khi không có ràng buộc.
+- `backend/app/core/evaluation.py`: chỉ số đánh giá.
+- `frontend/src/App.tsx`: màn hình mô phỏng.
+- [Học thuật toán](HOC_THUAT_TOAN.md): công thức, ví dụ và bài tập.
+- Hai PDF trong project cung cấp nền tảng Yasunori (2009) về sSFCM và Vendramin (2010) về chỉ số đánh giá.
