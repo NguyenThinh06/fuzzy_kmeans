@@ -1,17 +1,18 @@
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Optional
 
 import numpy as np
-import pandas as pd
 from sklearn.datasets import make_blobs, make_moons
 from sklearn.decomposition import PCA
 from sklearn.preprocessing import LabelEncoder, MinMaxScaler, StandardScaler
-from .imports import inspect_table
 
-DATASETS_DIR = Path(__file__).resolve().parents[2] / "datasets"
+from .imports import inspect_table
+from .paths import get_datasets_dir
+
+DATASETS_DIR = get_datasets_dir()
 
 
 @dataclass
@@ -137,12 +138,17 @@ def _compute_display_2d(X: np.ndarray) -> tuple[np.ndarray, bool]:
 def _load_uci_table(
     filename: str, label_col: int, redundant_cols: list[int]
 ) -> tuple[np.ndarray, list[str], list[str]]:
-    path = DATASETS_DIR / filename
-    df = pd.read_csv(path, header=None, sep=r"\s+|,", engine="python")
-    labels = [str(v) for v in df.iloc[:, label_col].tolist()]
+    path = get_datasets_dir() / filename
+    rows = [
+        re.split(r"[\s,]+", line.strip())
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    n_cols = len(rows[0])
     drop_cols = set([label_col] + redundant_cols)
-    feat_cols = [c for c in range(df.shape[1]) if c not in drop_cols]
-    X = df.iloc[:, feat_cols].astype(float).to_numpy()
+    feat_cols = [c for c in range(n_cols) if c not in drop_cols]
+    labels = [str(row[label_col]) for row in rows]
+    X = np.array([[float(row[c]) for c in feat_cols] for row in rows], dtype=float)
     feature_names = [f"Thuộc tính {i + 1}" for i in range(X.shape[1])]
     return X, labels, feature_names
 

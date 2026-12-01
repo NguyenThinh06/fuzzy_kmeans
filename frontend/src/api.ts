@@ -91,32 +91,6 @@ function customDatasetBody(dataset: DatasetData | null) {
   };
 }
 
-export function generateAutoConstraintsApi(payload: {
-  dataset: DatasetData;
-  scale_mode: string;
-  mode: "stratified" | "borderline";
-  supervised_rate: number;
-  u_bar_confidence: number;
-  n_clusters: number;
-  mislabel_rate: number;
-  seed: number;
-}): Promise<ConstraintState & { mislabelled_indices: number[] }> {
-  return requestJson("/api/constraints/auto", {
-    method: "POST",
-    body: JSON.stringify({
-      dataset_id: payload.dataset.dataset_id,
-      custom_dataset: customDatasetBody(payload.dataset),
-      scale_mode: payload.scale_mode,
-      mode: payload.mode,
-      supervised_rate: payload.supervised_rate,
-      u_bar_confidence: payload.u_bar_confidence,
-      n_clusters: payload.n_clusters,
-      mislabel_rate: payload.mislabel_rate,
-      seed: payload.seed,
-    }),
-  });
-}
-
 export function runSimulationApi(payload: {
   dataset: DatasetData;
   algorithm: AlgorithmId;

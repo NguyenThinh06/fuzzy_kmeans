@@ -11,7 +11,7 @@
 
 - Một màn hình mô phỏng và tương tác: phát/dừng, tiến/lùi, chọn vòng lặp, điều chỉnh tốc độ.
 - Quan sát tâm cụm, quỹ đạo tâm, độ thuộc từng điểm, vùng phân chia minh họa và đường hội tụ.
-- Gán/xóa sàn độ thuộc trực tiếp trên đồ thị hoặc sinh từ nhãn thật theo tỷ lệ, chiến lược chọn điểm và mức gán sai nhãn.
+- Gán/xóa sàn độ thuộc trực tiếp trên đồ thị hoặc nhập qua ma trận bán giám sát `Ū`.
 - Chọn tâm bằng K-Means++, ngẫu nhiên hoặc đặt tay trên dữ liệu 2D gốc.
 - Sáu bộ dữ liệu UCI trong danh sách chọn: Iris (mặc định), Wine, Ecoli, Glass, WDBC và Vertebral Column.
 - Nhập CSV/DATA/TXT; chuẩn hóa Min-Max/Z-Score và chiếu PCA để hiển thị dữ liệu nhiều chiều.
@@ -40,7 +40,7 @@ point_id,cluster_1,cluster_2,cluster_3
 - Cho phép chỉ ghi các điểm có ràng buộc, theo thứ tự bất kỳ. Điểm không xuất hiện nhận hàng toàn 0; ID trùng bị từ chối.
 - Hỗ trợ CSV dấu phẩy/dấu chấm phẩy và TSV; dùng dấu chấm thập phân, file tối đa 5 MB. **Tải file mẫu** để có đúng số cột theo số cụm hiện tại.
 - Import và sửa ô tạo bản nháp. Kiểm tra rồi bấm **Áp dụng ma trận** để thay toàn bộ ràng buộc cũ và chạy lại mô phỏng. **Hủy chỉnh sửa** giữ ma trận đang áp dụng.
-- Sinh tự động và gán trên đồ thị cùng cập nhật ma trận này. Sửa một ô trên đồ thị giữ các ô khác của điểm đó, miễn tổng hàng hợp lệ.
+- Gán trên đồ thị và sửa trực tiếp trong popup đều cập nhật ma trận này. Sửa một ô trên đồ thị giữ các ô khác của điểm đó, miễn tổng hàng hợp lệ.
 - Đổi dữ liệu xóa ma trận cũ. Đổi số cụm yêu cầu xác nhận xóa ma trận/bản nháp. K-Means không dùng ma trận bán giám sát.
 
 ## Nhập, sửa dữ liệu và lưu phiên
@@ -52,7 +52,18 @@ point_id,cluster_1,cluster_2,cluster_3
 - **Lưu phiên / Mở phiên:** dùng file JSON phiên bản 1, tối đa 20 MB. Lưu dữ liệu gốc, thuật toán, tham số, tâm tùy chỉnh, ma trận đang áp dụng và cả bản nháp chưa hợp lệ. Mở phiên kiểm tra file trước khi thay workspace, tính lại phép chiếu và yêu cầu chạy lại kết quả. Phiên không lưu lịch sử mô phỏng để tránh dùng kết quả cũ với cấu hình mới. Bản nháp chỉ ở bộ nhớ trình duyệt đến khi lưu phiên; tải lại trang sẽ mất bản nháp chưa lưu.
 - Giới hạn dữ liệu: 5 MB cho file CSV, 10.000 điểm, 100 thuộc tính và 500.000 ô. Mô phỏng lưu đủ mọi vòng lặp; cấu hình có `số điểm × số cụm × max_iter > 2.000.000` bị từ chối kèm hướng dẫn giảm cấu hình, không âm thầm lấy mẫu.
 - SSWC/ASSWC được tính mỗi vòng; SWC/ASWC đầy đủ chỉ tính ở vòng cuối với tối đa 800 điểm. Không hiển thị giá trị giản lược dưới tên chỉ số đầy đủ.
-- Font giao diện được đóng kèm bản build, không tải từ Google Fonts. Phần ứng dụng không cần Internet khi backend/frontend đã chạy cục bộ; đóng gói EXE là bước tiếp theo.
+- Font giao diện được đóng kèm bản build, không tải từ Google Fonts. Ứng dụng không cần Internet khi chạy cục bộ hoặc chạy từ bản đóng gói `.exe`.
+
+## Đóng gói file `.exe` trên Windows
+
+Cài thêm `pyinstaller` vào môi trường Python rồi chạy script đóng gói:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install pyinstaller
+.\build_exe.ps1
+```
+
+File thực thi tạo tại `dist\FuzzyKMeansStudio.exe`. Khi mở `.exe`, máy chủ nội bộ tự khởi động trên cổng `8765` (hoặc cổng trống kế tiếp nếu đang bận) và mở trình duyệt mặc định.
 
 ## Chạy trên Windows
 

@@ -7,6 +7,8 @@ __pycache__/
 venv/
 .pytest_cache/
 .ruff_cache/
+build/
+dist/
 
 # Node / Frontend
 frontend/node_modules/

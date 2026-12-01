@@ -5,6 +5,8 @@ from typing import Any, Optional
 import numpy as np
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from sklearn.preprocessing import LabelEncoder
 
 from .core.algorithms import initialize_centers
@@ -19,13 +21,12 @@ from .core.engine import (
     ALGORITHM_META,
     build_constraint_spec,
     execute_algorithm,
-    generate_auto_constraints,
     prepare_projection,
     serialize_simulation_result,
 )
 from .core.imports import inspect_table, validate_points
+from .core.paths import get_frontend_dist_dir
 from .schemas import (
-    AutoConstraintsRequest,
     CsvParseRequest,
     CsvPreviewRequest,
     CustomDatasetPayload,
@@ -187,25 +188,6 @@ def validate_dataset_endpoint(req: CustomDatasetPayload) -> dict[str, Any]:
     return serialize_dataset(_resolve_dataset("custom", req))
 
 
-@app.post("/api/constraints/auto")
-def auto_constraints_endpoint(req: AutoConstraintsRequest) -> dict[str, Any]:
-    bundle = _resolve_dataset(req.dataset_id, req.custom_dataset, seed=req.seed)
-    X_work, _, _, _ = prepare_projection(bundle, req.scale_mode)
-    try:
-        return generate_auto_constraints(
-            bundle,
-            X_work,
-            n_clusters=req.n_clusters,
-            mode=req.mode,
-            supervised_rate=req.supervised_rate,
-            u_bar_confidence=req.u_bar_confidence,
-            mislabel_rate=req.mislabel_rate,
-            seed=req.seed,
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-
-
 @app.post("/api/simulate")
 def simulate_endpoint(req: SimulateRequest) -> dict[str, Any]:
     bundle = _resolve_dataset(req.dataset_id, req.custom_dataset, seed=req.seed)
@@ -245,3 +227,29 @@ def simulate_endpoint(req: SimulateRequest) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     return serialize_simulation_result(res, bundle, X_disp, scaler, pca, V0)
+
+
+_FRONTEND_DIST = get_frontend_dist_dir()
+if (_FRONTEND_DIST / "index.html").is_file():
+    _FRONTEND_ROOT = _FRONTEND_DIST.resolve()
+    _ASSETS_DIR = _FRONTEND_ROOT / "assets"
+    if _ASSETS_DIR.is_dir():
+        app.mount("/assets", StaticFiles(directory=_ASSETS_DIR), name="frontend-assets")
+
+    @app.api_route(
+        "/api/{rest:path}",
+        methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"],
+        include_in_schema=False,
+    )
+    def api_not_found(rest: str) -> None:
+        raise HTTPException(status_code=404, detail="Not Found")
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    def serve_spa(full_path: str) -> FileResponse:
+        if full_path == "api" or full_path.startswith("api/"):
+            raise HTTPException(status_code=404, detail="Not Found")
+        if full_path:
+            candidate = (_FRONTEND_ROOT / full_path).resolve()
+            if candidate.is_relative_to(_FRONTEND_ROOT) and candidate.is_file():
+                return FileResponse(candidate)
+        return FileResponse(_FRONTEND_ROOT / "index.html")

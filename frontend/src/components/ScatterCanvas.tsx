@@ -183,21 +183,33 @@ export const ScatterCanvas: React.FC<ScatterCanvasProps> = ({
             const dy = wy - c[1];
             return Math.max(1e-9, dx * dx + dy * dy);
           });
-          const logWeights = dists.map((d) => -Math.log(d) / (fuzziness - 1));
-          const largest = Math.max(...logWeights);
-          const inv = logWeights.map((v) => Math.exp(v - largest));
-          const sumInv = inv.reduce((a, b) => a + b, 0);
           let bestC = 0;
-          let bestU = 0;
-          for (let ci = 0; ci < inv.length; ci++) {
-            const u = inv[ci] / sumInv;
-            if (u > bestU) {
-              bestU = u;
-              bestC = ci;
+          let alpha = 0.12;
+          if (isHard) {
+            let bestDist = dists[0];
+            for (let ci = 1; ci < dists.length; ci++) {
+              if (dists[ci] < bestDist) {
+                bestDist = dists[ci];
+                bestC = ci;
+              }
             }
+          } else {
+            const mMinus1 = Math.max(1e-6, fuzziness - 1);
+            const logWeights = dists.map((d) => -Math.log(d) / mMinus1);
+            const largest = Math.max(...logWeights);
+            const inv = logWeights.map((v) => Math.exp(v - largest));
+            const sumInv = inv.reduce((a, b) => a + b, 0);
+            let bestU = 0;
+            for (let ci = 0; ci < inv.length; ci++) {
+              const u = inv[ci] / sumInv;
+              if (u > bestU) {
+                bestU = u;
+                bestC = ci;
+              }
+            }
+            alpha = Math.max(0.03, Math.min(0.18, (bestU - 1 / centers.length) * 0.36));
           }
           const [r, g, b] = hexToRgb(getClusterColor(bestC));
-          const alpha = isHard ? 0.12 : Math.max(0.03, Math.min(0.18, (bestU - 1 / centers.length) * 0.36));
           ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${alpha.toFixed(3)})`;
           ctx.fillRect(pad + ix * cellW, pad + iy * cellH, cellW + 0.6, cellH + 0.6);
         }

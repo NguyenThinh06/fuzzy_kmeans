@@ -4,13 +4,11 @@ import {
   ChevronLeft,
   ChevronRight,
   Crosshair,
-  Eraser,
   MousePointer,
   Pause,
   Play,
   SkipBack,
   SkipForward,
-  Sparkles,
   Trash2,
   Save,
   FolderOpen,
@@ -19,7 +17,6 @@ import {
   fetchDataset,
   fetchHealth,
   fetchMeta,
-  generateAutoConstraintsApi,
   runSimulationApi,
   validateDataset,
 } from "./api";
@@ -32,7 +29,6 @@ import { ResultsTable, DEFAULT_RESULTS_VIEW } from "./components/ResultsTable";
 import { WorkspaceDialog } from "./components/WorkspaceDialog";
 import { DataEditor } from "./components/DataEditor";
 import { downloadSession, parseSession, type DataDraft } from "./workspace";
-import { entriesToMatrix, matrixToEntries } from "./matrix";
 import { deleteSavedDataset, isSavedDataset, listSavedDatasets, readSavedDataset, saveDataset, type SavedDatasetSummary } from "./datasetLibrary";
 import {
   AlgorithmId,
@@ -104,27 +100,17 @@ export function App() {
   const [notice, setNotice] = useState("");
   const [sessionLoading, setSessionLoading] = useState(false);
   const sessionInput = useRef<HTMLInputElement>(null);
-  const [autoLoading, setAutoLoading] = useState(false);
   const configRevision = useRef(0);
   const datasetLoadVersion = useRef(0);
-  const draftRevision = useRef(0);
   const handleMatrixDraftChange = useCallback((draft: string[][] | null) => {
-    draftRevision.current += 1;
     setMatrixDraft(draft);
   }, []);
   const setConstraints = useCallback((next: ConstraintState) => {
     setConstraintsState(next);
     setMatrixDraft(null);
-    draftRevision.current += 1;
   }, []);
   const [brushCluster, setBrushCluster] = useState(0);
   const [brushUBar, setBrushUBar] = useState(0.6);
-
-  // Tự động sinh ràng buộc
-  const [autoMode, setAutoMode] = useState<"stratified" | "borderline">("borderline");
-  const [autoRate, setAutoRate] = useState(20);
-  const [autoConf, setAutoConf] = useState(0.7);
-  const [autoMislabel, setAutoMislabel] = useState(0);
 
   // Trạng thái chạy & Playback
   const [simulation, setSimulation] = useState<SimulationResponse | null>(null);
@@ -161,7 +147,7 @@ export function App() {
       } catch {
         if (mounted) {
           setApiOk(false);
-          setErrorMsg("Không kết nối được tới Backend API tại cổng 8000.");
+          setErrorMsg("Không kết nối được tới Backend API.");
         }
       }
     })();
@@ -277,48 +263,26 @@ export function App() {
     }
   };
 
-  const handleAutoGenerateConstraints = async () => {
-    if (!dataset) return;
-    if (matrixDirty && !window.confirm("Sinh tự động sẽ thay bản nháp ma trận chưa áp dụng. Bạn muốn tiếp tục?")) return;
-    setErrorMsg(null);
-    setAutoLoading(true);
-    const revision = configRevision.current;
-    const draftVersion = draftRevision.current;
-    try {
-      const res = await generateAutoConstraintsApi({
-        dataset,
-        scale_mode: scaleMode,
-        n_clusters: nClusters,
-        mode: autoMode,
-        supervised_rate: autoRate,
-        u_bar_confidence: autoConf,
-        mislabel_rate: autoMislabel,
-        seed,
-      });
-      if (revision !== configRevision.current || draftVersion !== draftRevision.current) return;
-      setConstraints({
-        u_bar_entries: res.u_bar_entries,
-      });
-      setInspectorTab("constraints");
-    } catch (err) {
-      if (revision === configRevision.current) setErrorMsg(err instanceof Error ? err.message : "Không thể sinh ràng buộc mẫu.");
-    } finally {
-      setAutoLoading(false);
-    }
-  };
-
   const upsertUBar = (pointIdx: number, clusterIdx: number, val: number) => {
     if (!dataset) return;
     if (matrixDirty && !window.confirm("Gán trên đồ thị sẽ thay bản nháp ma trận chưa áp dụng. Bạn muốn tiếp tục?")) return;
+    if (!Number.isFinite(val) || val < 0 || val > 1) {
+      setErrorMsg(`Điểm #${pointIdx + 1}, cụm ${clusterIdx + 1}: nhập số từ 0 đến 1 (dùng dấu chấm thập phân).`);
+      return;
+    }
     const next = [
       ...constraints.u_bar_entries.filter((entry) => entry.point_index !== pointIdx || entry.cluster_index !== clusterIdx),
       ...(val !== 0 ? [{ point_index: pointIdx, cluster_index: clusterIdx, value: val }] : []),
     ];
-    try {
-      matrixToEntries(entriesToMatrix(next, dataset.points_raw.length, nClusters), dataset.points_raw.length, nClusters);
-      setConstraints({ u_bar_entries: next });
-      setErrorMsg(null);
-    } catch (error) { setErrorMsg((error as Error).message); }
+    const rowSum = next
+      .filter((entry) => entry.point_index === pointIdx)
+      .reduce((total, entry) => total + entry.value, 0);
+    if (rowSum > 1 + 1e-9) {
+      setErrorMsg(`Điểm #${pointIdx + 1}: tổng hàng là ${Number(rowSum.toFixed(6))}, không được vượt quá 1.`);
+      return;
+    }
+    setConstraints({ u_bar_entries: next });
+    setErrorMsg(null);
   };
 
   const handlePointClick = (idx: number) => {
@@ -385,7 +349,7 @@ export function App() {
   const saveWorkspace = () => {
     if (!dataset || dataset.points_raw.length < 2) return;
     try {
-      downloadSession({ format: "fuzzy-kmeans-session", version: 1, dataset, algorithm, nClusters, scaleMode, initMethod, seed, params, customCenters2d, constraints, matrixDraft, dataDraft, autoSettings: { mode: autoMode, rate: autoRate, confidence: autoConf, mislabel: autoMislabel } });
+      downloadSession({ format: "fuzzy-kmeans-session", version: 1, dataset, algorithm, nClusters, scaleMode, initMethod, seed, params, customCenters2d, constraints, matrixDraft, dataDraft });
       setNotice("Đã tải file phiên, gồm dữ liệu, cấu hình, ma trận và các bản nháp. Giữ file này để mở lại sau.");
     } catch (error) { setErrorMsg((error as Error).message); }
   };
@@ -432,7 +396,6 @@ export function App() {
       applyImportedDataset({ ...restored, source_table: saved.dataset.source_table });
       setAlgorithm(saved.algorithm); setNClusters(saved.nClusters); setScaleMode(saved.scaleMode); setInitMethod(saved.initMethod); setSeed(saved.seed); setParams(saved.params);
       setCustomCenters2d(saved.customCenters2d); setConstraints(saved.constraints); setMatrixDraft(saved.matrixDraft); setDataDraft(saved.dataDraft);
-      if (saved.autoSettings) { setAutoMode(saved.autoSettings.mode); setAutoRate(saved.autoSettings.rate); setAutoConf(saved.autoSettings.confidence); setAutoMislabel(saved.autoSettings.mislabel); }
       setNotice("Đã mở phiên và khôi phục các bản nháp. Kết quả cần chạy lại để khớp dữ liệu và cấu hình.");
     } catch (error) { if (revision === configRevision.current) setErrorMsg((error as Error).message); }
     finally { setSessionLoading(false); }
@@ -501,8 +464,8 @@ export function App() {
 
       {/* Main Content */}
         <main className="grid w-full flex-1 grid-cols-1 gap-2.5 px-2.5 py-2.5 lg:min-h-0 lg:grid-cols-[312px_minmax(0,1fr)_330px] lg:grid-rows-[minmax(0,1fr)] xl:grid-cols-[328px_minmax(0,1fr)_348px]">
-          {/* CỘT TRÁI: Cấu hình Dữ liệu, Thuật toán & Ràng buộc */}
-          <aside className="space-y-2.5 lg:min-h-0 lg:overflow-y-auto lg:pr-0.5">
+          {/* CỘT TRÁI: Cấu hình Dữ liệu & Thuật toán */}
+          <aside className="flex flex-col gap-2.5 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pr-0.5">
             {/* Khối 1: Dữ liệu & Khởi tạo */}
             <section className="rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs space-y-2.5">
               <div className="flex items-center justify-between gap-1">
@@ -649,7 +612,7 @@ export function App() {
             </section>
 
             {/* Khối 2: Thuật toán & Tham số */}
-            <section className="rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs space-y-2.5">
+            <section className="flex flex-1 flex-col gap-2.5 rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs">
               <h2 className="text-[13px] font-bold uppercase tracking-wide text-slate-800">
                 Thuật toán phân cụm
               </h2>
@@ -698,116 +661,19 @@ export function App() {
                 onChange={setParams}
               />
 
-              <button
-                type="button"
-                disabled={simLoading || autoLoading || sessionLoading || libraryBusy || !dataset || matrixDirty || !!dataDraft}
-                onClick={() => handleRunSimulation(true)}
-                className="flex w-full items-center justify-center gap-2 rounded-md bg-blue-700 px-4 py-2.5 text-[13px] font-semibold text-white shadow-xs hover:bg-blue-800 disabled:opacity-50"
-              >
-                <Play className="h-4 w-4" />
-                {simLoading ? "Đang tính toán..." : "Chạy mô phỏng từng bước"}
-              </button>
-              {(matrixDirty || dataDraft) && <p role="status" className="text-xs text-amber-800">Có bản nháp dữ liệu hoặc ma trận. Áp dụng hoặc hủy chỉnh sửa trước khi chạy.</p>}
-            </section>
-
-            {/* Thiết lập sàn độ thuộc cho sSFCM */}
-            {algorithm === "sSFCM" && (
-            <section className="rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs space-y-2.5">
-              <div className="flex items-center justify-between">
-                <h2 className="text-[13px] font-bold uppercase tracking-wide text-slate-800">
-                  Sinh ràng buộc tự động
-                </h2>
+              <div className="mt-auto space-y-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => {
-                    setConstraints(EMPTY_CONSTRAINTS);
-
-                  }}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-red-600 hover:text-red-700"
+                  disabled={simLoading || sessionLoading || libraryBusy || !dataset || matrixDirty || !!dataDraft}
+                  onClick={() => handleRunSimulation(true)}
+                  className="flex w-full items-center justify-center gap-2 rounded-md bg-blue-700 px-4 py-2.5 text-[13px] font-semibold text-white shadow-xs hover:bg-blue-800 disabled:opacity-50"
                 >
-                  <Eraser className="h-3.5 w-3.5" />
-                  Xóa hết
+                  <Play className="h-4 w-4" />
+                  {simLoading ? "Đang tính toán..." : "Chạy mô phỏng từng bước"}
                 </button>
+                {(matrixDirty || dataDraft) && <p role="status" className="text-xs text-amber-800">Có bản nháp dữ liệu hoặc ma trận. Áp dụng hoặc hủy chỉnh sửa trước khi chạy.</p>}
               </div>
-
-              {dataset?.true_label_indices ? (
-                <div className="space-y-2.5 text-[13px]">
-                  <p className="text-xs text-slate-600">Dùng nhãn thật để tạo ràng buộc thử nghiệm. Mở Ma trận bán giám sát Ū để xem và chỉnh sửa các giá trị.</p>
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <label className="mb-1 block text-xs font-medium text-slate-600">
-                        Chiến lược chọn điểm
-                      </label>
-                      <select
-                        value={autoMode}
-                        onChange={(e) =>
-                          setAutoMode(e.target.value as "stratified" | "borderline")
-                        }
-                        className="w-full rounded border border-slate-300 bg-white px-2 py-1.5 text-xs"
-                      >
-                        <option value="borderline">Điểm biên mơ hồ</option>
-                        <option value="stratified">Phân tầng đều</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-xs font-medium text-slate-600">
-                        Tỷ lệ giám sát (%)
-                      </label>
-                      <input
-                        type="number"
-                        min={0}
-                        max={100}
-                        value={autoRate}
-                        onChange={(e) => setAutoRate(Number(e.target.value))}
-                        className="w-full rounded border border-slate-300 px-2 py-1.5 font-mono-num text-xs"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs text-slate-600 mb-1">
-                      Độ tin cậy ū
-                      <input type="number" step={0.1} min={0} max={1} value={autoConf}
-                        onChange={(event) => setAutoConf(Number(event.target.value))}
-                        className="mt-1 w-full rounded border border-slate-300 px-2 py-1.5 font-mono-num text-xs" />
-                    </label>
-                  </div>
-
-                  <div>
-                    <div className="flex justify-between text-xs text-slate-600">
-                      <span>Thử nghiệm gán sai nhãn (%)</span>
-                      <span className="font-mono-num font-semibold">{autoMislabel}%</span>
-                    </div>
-                    <input
-                      type="range"
-                      min={0}
-                      max={50}
-                      step={5}
-                      value={autoMislabel}
-                      onChange={(e) => setAutoMislabel(Number(e.target.value))}
-                      className="w-full"
-                    />
-                  </div>
-
-                  <button
-                    type="button"
-                    disabled={autoLoading || simLoading}
-                    onClick={handleAutoGenerateConstraints}
-                    className="flex w-full items-center justify-center gap-1.5 rounded-md border border-slate-300 bg-slate-50 px-3 py-2 text-[13px] font-medium text-slate-800 hover:bg-slate-100"
-                  >
-                    <Sparkles className="h-4 w-4 text-amber-600" />
-                    {autoLoading ? "Đang sinh ràng buộc…" : "Sinh ràng buộc tự động"}
-                  </button>
-                </div>
-              ) : (
-                <p className="text-xs text-slate-500">
-                  Dữ liệu chưa có nhãn thật: dùng thanh công cụ phía trên đồ thị để gắn{" "}
-                  <span className="font-semibold">sàn độ thuộc ū</span> bằng tay.
-                </p>
-              )}
-              <button type="button" className="data-button w-full" disabled={!dataset} onClick={openMatrix}>Nhập / import ma trận bán giám sát Ū</button>
             </section>
-            )}
           </aside>
 
           {/* CỘT GIỮA: Canvas Tương tác & Thanh Playback */}
@@ -1523,7 +1389,7 @@ export function App() {
         </>}
       </WorkspaceDialog>
 
-      <WorkspaceDialog open={deleteTarget !== null} title="Xóa dữ liệu đã nhập?" onClose={() => { if (!libraryBusy) setDeleteTarget(null); }}>
+      <WorkspaceDialog compact open={deleteTarget !== null} title="Xóa dữ liệu đã nhập?" onClose={() => { if (!libraryBusy) setDeleteTarget(null); }}>
         <div className="space-y-4 p-5 text-sm">
           <p>Xóa “{deleteTarget?.name}” khỏi danh sách đã lưu trên trình duyệt này. File CSV gốc trên máy vẫn giữ nguyên.</p>
           {deleteTarget?.id === selectedDatasetId && <p>Bộ này đang được sử dụng. Sau khi xóa, ứng dụng chuyển về Iris và xóa ràng buộc, bản nháp cùng kết quả hiện tại.</p>}
@@ -1535,7 +1401,7 @@ export function App() {
         {matrixOpen && dataset && algorithm === "sSFCM" && <MatrixEditor dataset={dataset} nClusters={nClusters}
           constraints={constraints} draft={matrixDraft} onDraftChange={handleMatrixDraftChange} page={matrixPage} onPageChange={setMatrixPage} onApply={(next) => { setConstraints(next); setErrorMsg(null); setNotice("Đã áp dụng ma trận. Chạy lại mô phỏng để cập nhật kết quả."); }} />}
       </WorkspaceDialog>
-      <WorkspaceDialog open={closePrompt !== null} title="Giữ bản nháp trước khi đóng?" onClose={() => setClosePrompt(null)}>
+      <WorkspaceDialog compact open={closePrompt !== null} title="Giữ bản nháp trước khi đóng?" onClose={() => setClosePrompt(null)}>
         <div className="space-y-4 p-5 text-sm">
           <p>Bản nháp chưa áp dụng. Bạn có thể giữ để sửa tiếp hoặc lưu cùng phiên làm việc.</p>
           <div className="flex flex-wrap gap-2">

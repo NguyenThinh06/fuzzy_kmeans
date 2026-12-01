@@ -22,8 +22,9 @@ export function CsvModal({ open, onClose, onLoaded }: Props) {
   const [applying, setApplying] = useState(false);
   const [error, setError] = useState("");
   const [fileError, setFileError] = useState("");
+  const [fileRevision, setFileRevision] = useState(0);
   const pageSize = 25;
-  const configKey = JSON.stringify([text, label, excluded, header, delimiter, page]);
+  const configKey = JSON.stringify([text, label, excluded, header, delimiter, page, fileRevision]);
   const latest = useRef({ configKey, open });
   latest.current = { configKey, open };
   const fileVersion = useRef(0);
@@ -64,7 +65,7 @@ export function CsvModal({ open, onClose, onLoaded }: Props) {
               try {
                 const content = await file.text();
                 if (version !== fileVersion.current) return;
-                setText(content); setName(file.name.replace(/\.[^.]+$/, "")); setLabel(""); setExcluded([]); setPage(0); setPreview(null); setPreviewKey(""); setError("");
+                setText(content); setName(file.name.replace(/\.[^.]+$/, "")); setLabel(""); setExcluded([]); setPage(0); setPreview(null); setPreviewKey(""); setError(""); setFileRevision((v) => v + 1);
               } catch { setFileError("Không đọc được file. Hãy chọn lại."); }
         }} />
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

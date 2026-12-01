@@ -5,10 +5,15 @@ from typing import Any, Optional
 import numpy as np
 from sklearn.decomposition import PCA
 
-from .algorithms import ConstraintSpec, SimulationResult, initialize_centers, run_kmeans, run_ssfcm
+from .algorithms import ConstraintSpec, SimulationResult, run_kmeans, run_ssfcm
 from .algorithms.ss_fcm import _validate_u_bar
 from .datasets import DatasetBundle, scale_features
-from .evaluation import evaluate_external, evaluate_internal
+from .evaluation import (
+    compute_exact_silhouettes,
+    compute_hungarian_accuracy_and_cm,
+    evaluate_external,
+    evaluate_internal,
+)
 
 ALGORITHM_META = [
     {
@@ -89,7 +94,7 @@ def execute_algorithm(
         if not record_metrics_each_step:
             return {}, {}
         internal = evaluate_internal(X, hard, n_clusters, include_exact_silhouette=False)
-        external, _ = evaluate_external(true_labels_idx, hard)
+        external, _ = evaluate_external(true_labels_idx, hard, include_cm=False)
         return internal, external
 
     options = dict(max_iter=int(params.get("max_iter", 100)), epsilon=float(params.get("epsilon", 1e-5)), evaluator=step_eval)
@@ -105,8 +110,12 @@ def execute_algorithm(
         if len(X_work) > 800:
             result.warnings.append("SWC/ASWC đầy đủ chỉ tính với tối đa 800 điểm. Dữ liệu này hiển thị SSWC/ASSWC giản lược, không thay tên chỉ số.")
         last = result.snapshots[-1]
-        last.internal_metrics = evaluate_internal(X_work, last.hard_labels, n_clusters, include_exact_silhouette=True)
-        last.external_metrics, _ = evaluate_external(true_labels_idx, last.hard_labels)
+        if record_metrics_each_step:
+            if len(X_work) <= 800:
+                last.internal_metrics["SWC"], last.internal_metrics["ASWC"] = compute_exact_silhouettes(X_work, last.hard_labels, n_clusters)
+        else:
+            last.internal_metrics = evaluate_internal(X_work, last.hard_labels, n_clusters, include_exact_silhouette=True)
+            last.external_metrics, _ = evaluate_external(true_labels_idx, last.hard_labels, include_cm=False)
     return result
 
 
@@ -123,9 +132,10 @@ def serialize_simulation_result(
     last_snap = res.snapshots[-1] if res.snapshots else None
     cm_payload = None
     if bundle.true_label_indices is not None and last_snap is not None:
-        _, cm_payload = evaluate_external(
+        _, cm_payload = compute_hungarian_accuracy_and_cm(
             np.asarray(bundle.true_labels) if bundle.true_labels else bundle.true_label_indices,
             last_snap.hard_labels,
+            return_cm=True,
         )
 
     serialized_snaps = []
@@ -173,48 +183,3 @@ def serialize_simulation_result(
         "snapshots": serialized_snaps,
         "confusion_matrix": cm_payload,
     }
-
-
-def generate_auto_constraints(
-    bundle: DatasetBundle,
-    X_work: np.ndarray,
-    mode: str = "stratified",
-    supervised_rate: float = 20.0,
-    u_bar_confidence: float = 0.7,
-    mislabel_rate: float = 0.0,
-    seed: int = 42,
-    n_clusters: int = 2,
-) -> dict[str, Any]:
-    if bundle.true_label_indices is None:
-        raise ValueError("Bộ dữ liệu không có nhãn thật để tự động sinh ràng buộc.")
-    y = bundle.true_label_indices
-    classes = np.unique(y)
-    if len(classes) > n_clusters:
-        raise ValueError(f"Cần ít nhất {len(classes)} cụm để tạo ràng buộc từ các lớp thật.")
-    n_pick = min(len(y), int(np.floor(len(y) * supervised_rate / 100)))
-    if n_pick == 0:
-        return {"u_bar_entries": [], "mislabelled_indices": []}
-    rng = np.random.default_rng(seed)
-    if mode == "borderline":
-        initial = initialize_centers(X_work, n_clusters, seed=seed)
-        result = run_ssfcm(X_work, initial, m=2.0, max_iter=25, epsilon=1e-4)
-        picked = np.argsort(np.max(result.snapshots[-1].membership, axis=1), kind="stable")[:n_pick].tolist()
-    elif mode == "stratified":
-        # Round-robin sampling preserves small classes and returns exactly n_pick points.
-        pools = [rng.permutation(np.flatnonzero(y == cls)).tolist() for cls in classes]
-        picked = []
-        while len(picked) < n_pick:
-            for pool in pools:
-                if pool and len(picked) < n_pick:
-                    picked.append(int(pool.pop()))
-    else:
-        raise ValueError("Chiến lược chọn điểm không hợp lệ.")
-    n_wrong = int(round(len(picked) * mislabel_rate / 100))
-    wrong = set(rng.choice(picked, size=n_wrong, replace=False).tolist()) if n_wrong else set()
-    entries = []
-    for idx in sorted(picked):
-        target = int(y[idx])
-        if idx in wrong:
-            target = int(rng.choice([c for c in range(n_clusters) if c != target]))
-        entries.append({"point_index": int(idx), "cluster_index": target, "value": u_bar_confidence})
-    return {"u_bar_entries": entries, "mislabelled_indices": sorted(wrong)}

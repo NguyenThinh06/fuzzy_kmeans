@@ -114,7 +114,7 @@ def compute_simplified_silhouettes(
         return 0.0, 0.0
 
     # Khoảng cách từ mọi điểm tới tất cả các tâm cụm hoạt động: (N, k_eff)
-    dist_to_centroids = np.linalg.norm(X[:, None, :] - centroids[None, :, :], axis=2)
+    dist_to_centroids = cdist(X, centroids, metric="euclidean")
     positions = np.searchsorted(active_ids, labels)
     indices = np.arange(len(X))
     a = dist_to_centroids[indices, positions].copy()
@@ -212,55 +212,63 @@ def compute_jaccard(true_labels: np.ndarray, pred_labels: np.ndarray) -> float:
 
 
 def compute_hungarian_accuracy_and_cm(
-    true_labels: np.ndarray, pred_labels: np.ndarray
-) -> tuple[float, dict[str, object]]:
+    true_labels: np.ndarray, pred_labels: np.ndarray, return_cm: bool = True
+) -> tuple[float, Optional[dict[str, object]]]:
     """
     Ghép nhãn cụm dự đoán với nhãn thật bằng thuật toán Hungarian (tối ưu toàn cục)
     và tính Accuracy + Ma trận nhầm lẫn.
     """
-    unique_true = sorted(set(true_labels.tolist()), key=lambda v: str(v))
-    true_to_idx = {val: i for i, val in enumerate(unique_true)}
-    y_true = np.array([true_to_idx[v] for v in true_labels], dtype=int)
+    if len(true_labels) == 0:
+        return 0.0, ({"true_labels": [], "pred_clusters": [], "pred_mapped_names": [], "matrix": []} if return_cm else None)
 
-    unique_pred = sorted(set(pred_labels.tolist()))
-    pred_to_idx = {val: i for i, val in enumerate(unique_pred)}
-    y_pred = np.array([pred_to_idx[v] for v in pred_labels], dtype=int)
+    unique_true, y_true = np.unique(true_labels, return_inverse=True)
+    if return_cm and not np.issubdtype(unique_true.dtype, np.str_):
+        order = sorted(range(len(unique_true)), key=lambda i: str(unique_true[i]))
+        if order != list(range(len(unique_true))):
+            inv = np.empty(len(order), dtype=int)
+            for new_idx, old_idx in enumerate(order):
+                inv[old_idx] = new_idx
+            unique_true = unique_true[order]
+            y_true = inv[y_true]
 
+    unique_pred, y_pred = np.unique(pred_labels, return_inverse=True)
     n_true = len(unique_true)
     n_pred = len(unique_pred)
+    cm_matrix = np.bincount(y_true * n_pred + y_pred, minlength=n_true * n_pred).reshape(n_true, n_pred)
+
     dim = max(n_true, n_pred)
-    cost = np.zeros((dim, dim), dtype=int)
-    for t_i, p_i in zip(y_true, y_pred):
-        cost[t_i, p_i] += 1
+    if n_true == n_pred:
+        cost = cm_matrix
+    else:
+        cost = np.zeros((dim, dim), dtype=int)
+        cost[:n_true, :n_pred] = cm_matrix
 
     row_ind, col_ind = linear_sum_assignment(cost.max() - cost)
-    matched = int(sum(cost[r, c] for r, c in zip(row_ind, col_ind)))
-    acc = matched / len(true_labels) if len(true_labels) > 0 else 0.0
+    matched = int(cost[row_ind, col_ind].sum())
+    acc = matched / len(true_labels)
+
+    if not return_cm:
+        return _safe_float(acc), None
 
     # Tạo ánh xạ pred_cluster -> tên nhãn thật tương ứng
     pred_map: dict[int, str] = {}
     for r, c in zip(row_ind, col_ind):
         if c < n_pred and r < n_true:
-            pred_map[unique_pred[c]] = str(unique_true[r])
+            pred_map[int(unique_pred[c])] = str(unique_true[r])
         elif c < n_pred:
-            pred_map[unique_pred[c]] = f"Cụm {unique_pred[c]}"
-
-    # Ma trận nhầm lẫn theo hàng = true class, cột = các cụm dự đoán sắp theo ánh xạ
-    cm_matrix = np.zeros((n_true, n_pred), dtype=int)
-    for t_i, p_i in zip(y_true, y_pred):
-        cm_matrix[t_i, p_i] += 1
+            pred_map[int(unique_pred[c])] = f"Cụm {int(unique_pred[c])}"
 
     cm_payload = {
-        "true_labels": [str(v) for v in unique_true],
-        "pred_clusters": [int(c) for c in unique_pred],
-        "pred_mapped_names": [pred_map.get(c, str(c)) for c in unique_pred],
+        "true_labels": [str(v) for v in unique_true.tolist()],
+        "pred_clusters": [int(c) for c in unique_pred.tolist()],
+        "pred_mapped_names": [pred_map.get(int(c), str(c)) for c in unique_pred.tolist()],
         "matrix": cm_matrix.tolist(),
     }
     return _safe_float(acc), cm_payload
 
 
 def evaluate_external(
-    true_labels: Optional[np.ndarray], pred_labels: np.ndarray
+    true_labels: Optional[np.ndarray], pred_labels: np.ndarray, include_cm: bool = True
 ) -> tuple[dict[str, float], Optional[dict[str, object]]]:
     """Tính các chỉ số ngoại bộ: ARI, Jaccard, RI, Accuracy (Hungarian)."""
     if true_labels is None or len(true_labels) == 0:
@@ -269,7 +277,7 @@ def evaluate_external(
     ari = _safe_float(float(sk_metrics.adjusted_rand_score(true_labels, pred_labels)))
     ri = _safe_float(float(sk_metrics.rand_score(true_labels, pred_labels)))
     jaccard = compute_jaccard(true_labels, pred_labels)
-    acc, cm = compute_hungarian_accuracy_and_cm(true_labels, pred_labels)
+    acc, cm = compute_hungarian_accuracy_and_cm(true_labels, pred_labels, return_cm=include_cm)
     return {
         "ARI": ari,
         "Jaccard": jaccard,

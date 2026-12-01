@@ -117,12 +117,14 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex="0"]:
   background: var(--bg-surface);
 }
 .workspace-dialog[open] { display: flex; flex-direction: column; }
+.workspace-dialog--compact { width: min(460px, calc(100vw - 32px)); height: fit-content; max-height: calc(100dvh - 32px); box-shadow: 0 20px 25px -5px rgb(15 23 42 / 15%); }
+.workspace-dialog--compact .workspace-dialog-content { flex: 0 1 auto; }
 .workspace-dialog::backdrop { background: rgb(15 23 42 / 45%); }
 .workspace-dialog-content { flex: 1; min-height: 0; overflow: auto; }
 .workspace-dialog .data-table-region { max-height: 48dvh; }
 .workspace-dialog section[aria-labelledby="results-heading"], .workspace-dialog section[aria-labelledby="matrix-heading"] { border: 0; border-radius: 0; }
 .dialog-actions { position: sticky; bottom: 0; z-index: 25; background: white; border-top: 1px solid var(--border-subtle); padding: 12px 16px; }
 @media (max-width: 640px) {
-  .workspace-dialog { width: 100vw; height: 100dvh; border-radius: 0; }
+  .workspace-dialog:not(.workspace-dialog--compact) { width: 100vw; height: 100dvh; border-radius: 0; }
   .workspace-dialog input, .workspace-dialog select { font-size: 16px; }
 }

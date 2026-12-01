@@ -13,15 +13,19 @@ def test_health_and_only_two_algorithm_choices():
     assert [a["id"] for a in metadata["algorithms"]] == ["sSFCM", "KMeans"]
     assert {d["id"] for d in metadata["datasets"]} == {"iris", "wine", "ecoli", "glass", "wdbc", "vertebral"}
     paths = client.get("/openapi.json").json()["paths"]
-    assert set(paths) == {"/api/health", "/api/meta", "/api/datasets/{dataset_id}", "/api/datasets/parse-csv", "/api/datasets/preview-csv", "/api/datasets/validate", "/api/constraints/auto", "/api/simulate"}
+    assert set(paths) == {"/api/health", "/api/meta", "/api/datasets/{dataset_id}", "/api/datasets/parse-csv", "/api/datasets/preview-csv", "/api/datasets/validate", "/api/simulate"}
+    assert client.post("/api/constraints/auto", json={}).status_code == 404
+    assert client.get("/api/nonexistent").status_code == 404
 
 
-@pytest.mark.parametrize("dataset", ["yasunori_2009", "iris", "two_moons_2d", "glass"])
+@pytest.mark.parametrize("dataset", ["yasunori_2009", "iris", "wine", "ecoli", "glass", "wdbc", "vertebral", "two_moons_2d"])
 def test_dataset_loading(dataset):
     response = client.get(f"/api/datasets/{dataset}")
     assert response.status_code == 200
     data = response.json()
     assert len(data["points_2d"]) == data["n_samples"]
+    assert len(data["points_raw"]) == data["n_samples"]
+    assert len(data["points_raw"][0]) == data["n_features"]
 
 
 def test_ssfcm_automatically_runs_fcm_without_positive_floors():
@@ -48,17 +52,6 @@ def test_ssfcm_floor_and_kmeans_modes():
         else:
             assert set(np.unique(last["membership"])) <= {0, 1}
             assert data["warnings"]
-
-
-def test_auto_constraints_rate_and_no_unused_fields():
-    base = {"dataset_id": "yasunori_2009", "n_clusters": 2, "mode": "borderline"}
-    response = client.post("/api/constraints/auto", json={**base, "supervised_rate": 20})
-    assert response.status_code == 200
-    assert set(response.json()) == {"u_bar_entries", "mislabelled_indices"}
-    assert len(response.json()["u_bar_entries"]) == 4
-    assert client.post("/api/constraints/auto", json={**base, "supervised_rate": 0}).json()["u_bar_entries"] == []
-    invalid = client.post("/api/constraints/auto", json={"dataset_id": "iris", "n_clusters": 2})
-    assert invalid.status_code == 400
 
 
 def test_reject_unsupported_choices_and_invalid_constraints():

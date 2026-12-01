@@ -45,18 +45,6 @@ class SimulateRequest(StrictPayload):
     constraints: ConstraintPayload = Field(default_factory=ConstraintPayload)
 
 
-class AutoConstraintsRequest(StrictPayload):
-    dataset_id: str = "iris"
-    custom_dataset: Optional[CustomDatasetPayload] = None
-    n_clusters: int = Field(default=3, ge=2, le=15)
-    scale_mode: Literal["none", "minmax", "standard"] = "minmax"
-    mode: Literal["stratified", "borderline"] = "stratified"
-    supervised_rate: float = Field(default=20.0, ge=0.0, le=100.0)
-    u_bar_confidence: float = Field(default=0.7, ge=0.0, le=1.0)
-    mislabel_rate: float = Field(default=0.0, ge=0.0, le=100.0)
-    seed: int = Field(default=42, ge=0, le=4294967295)
-
-
 class CsvParseRequest(StrictPayload):
     csv_text: str
     label_column: Optional[int] = None

@@ -23,7 +23,6 @@ export interface WorkspaceSession {
   constraints: ConstraintState;
   matrixDraft: string[][] | null;
   dataDraft: DataDraft | null;
-  autoSettings?: { mode: "stratified" | "borderline"; rate: number; confidence: number; mislabel: number };
 }
 
 export function dataToDraft(dataset: DatasetData): DataDraft {
@@ -110,11 +109,6 @@ export function parseSession(text: string): WorkspaceSession {
   }
   if (s.algorithm === "KMeans" && (s.constraints.u_bar_entries.length || s.matrixDraft !== null)) return fail();
   if (s.dataDraft !== null && typeof s.dataDraft.structureChanged !== "boolean") return fail();
-  if (s.autoSettings !== undefined) {
-    const a = s.autoSettings;
-    if (!a) return fail();
-    if (!["stratified", "borderline"].includes(a.mode) || !Number.isFinite(a.rate) || a.rate < 0 || a.rate > 100 || !Number.isFinite(a.confidence) || a.confidence < 0 || a.confidence > 1 || !Number.isFinite(a.mislabel) || a.mislabel < 0 || a.mislabel > 100) return fail();
-  }
   // The draft may intentionally contain invalid cells; only applied constraints must be valid.
   return s;
 }

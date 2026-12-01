@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from typing import Callable, Optional
 
 import numpy as np
+from scipy.spatial.distance import cdist
 from sklearn.cluster import kmeans_plusplus
 
 
@@ -37,8 +38,7 @@ class SimulationResult:
 
 def pairwise_sq_distances(X: np.ndarray, V: np.ndarray) -> np.ndarray:
     """Tính ma trận bình phương khoảng cách Euclidean kích thước (n, c)."""
-    diff = X[:, None, :] - V[None, :, :]
-    return np.sum(diff * diff, axis=2)
+    return cdist(X, V, metric="sqeuclidean")
 
 def update_V_weighted(
     X: np.ndarray, weights: np.ndarray, prev_V: np.ndarray
@@ -99,10 +99,10 @@ def standard_fcm_membership(sq_dists: np.ndarray, m: float) -> np.ndarray:
 def compute_constraint_stats(U, hard_labels, constraints):
     total = satisfied = 0
     if constraints is not None and constraints.u_bar is not None:
-        for idx in np.flatnonzero(np.sum(constraints.u_bar, axis=1) > 1e-12):
-            total += 1
-            floor_ok = np.all(U[idx] >= constraints.u_bar[idx] - 1e-6)
-            satisfied += int(floor_ok)
+        mask = np.sum(constraints.u_bar, axis=1) > 1e-12
+        if np.any(mask):
+            total = int(np.count_nonzero(mask))
+            satisfied = int(np.count_nonzero(np.all(U[mask] >= constraints.u_bar[mask] - 1e-6, axis=1)))
     return {
         "total": total,
         "satisfied": satisfied,

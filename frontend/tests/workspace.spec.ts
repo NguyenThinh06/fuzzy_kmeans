@@ -120,13 +120,12 @@ test("cluster changes require confirmation and dataset changes clear supervision
   await expect(page.getByLabel("Số cụm (k)")).toHaveValue("3");
 });
 
-test("auto-generated constraints populate matrix; K-Means stays independent", async ({ page }) => {
-  await load(page, false);
-  const response = page.waitForResponse((r) => r.url().endsWith("/api/constraints/auto"));
-  await page.getByRole("button", { name: "Sinh ràng buộc tự động", exact: true }).click();
-  expect((await (await response).json()).u_bar_entries).toHaveLength(30);
-  await openMatrix(page);
-  await expect(page.getByText("30 ô ràng buộc đang áp dụng", { exact: true })).toBeVisible();
+test("auto constraint UI is removed and K-Means stays independent of supervision", async ({ page }) => {
+  await load(page, true);
+  await expect(page.getByRole("button", { name: "Sinh ràng buộc tự động", exact: true })).toHaveCount(0);
+  await page.getByLabel("Điểm 1, cụm 1", { exact: true }).fill("0.6");
+  await page.getByRole("button", { name: "Áp dụng ma trận" }).click();
+  await expect(page.getByText("1 ô ràng buộc đang áp dụng", { exact: true })).toBeVisible();
   await closeMatrix(page);
   await page.getByLabel("Thuật toán", { exact: true }).selectOption("KMeans");
   await expect(page.getByRole("button", { name: /^Ma trận bán giám sát Ū/ })).toHaveCount(0);
@@ -356,6 +355,9 @@ test("cancel deletion keeps imported data; confirmed deletion removes it across 
   await closeData(page);
   const id = await page.getByLabel("Bộ dữ liệu", { exact: true }).inputValue();
   await page.getByRole("button", { name: "Xóa bộ dữ liệu đã nhập", exact: true }).click();
+  const deleteBox = await page.getByRole("dialog", { name: "Xóa dữ liệu đã nhập?", exact: true }).boundingBox();
+  expect(deleteBox!.width).toBeLessThanOrEqual(500);
+  expect(deleteBox!.height).toBeLessThanOrEqual(400);
   await page.getByRole("button", { name: "Giữ dữ liệu", exact: true }).click();
   await expect(page.getByLabel("Bộ dữ liệu", { exact: true })).toHaveValue(id);
   await openMatrix(page);
